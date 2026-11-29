@@ -192,3 +192,7 @@ PG.FUNCOES = {
   governador: 'Governa um estado, província ou cidade. Pesa nas eleições nacionais e controla votos de deputados da sua região.',
   figura: 'Parlamentar ou liderança com peso próprio na opinião pública e nos bastidores.'
 };
+
+// Outras autoridades reais (bancos centrais e cortes supremas) em 2025. [nome, nascimento, fim do mandato em t (meses desde jan/2027)]
+PG.BC_REAIS = { br: ['Gabriel Galípolo', 1982, 23], euro: ['Christine Lagarde', 1956, 9], uk: ['Andrew Bailey', 1959, 6] };
+PG.CORTES_REAIS = { br: ['Edson Fachin', 1958, 20], us: ['John Roberts', 1955, 999] };

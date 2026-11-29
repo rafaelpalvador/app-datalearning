@@ -61,6 +61,7 @@ PG.mundo = (function () {
     G.orgs.onu.ate = 0; // novo Secretário-Geral toma posse em 1º de janeiro de 2027
     for (var k in G.paises) { figurasIniciais(G, G.paises[k]); PG.bast.iniciar(G, G.paises[k]); PG.elenco.aplicar(G, G.paises[k]); }
     PG.elenco.orgsReais(G);
+    PG.elenco.autoridades(G);
     // aquece a economia para criar histórico
     for (var i = 0; i < 6; i++) PG.eco.mes(G);
     return G;

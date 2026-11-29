@@ -225,6 +225,7 @@ PG.ui = (function () {
       obrigacoes(G).map(function (o) { return '<div class="dever ' + o.s + '"><b>' + esc(o.tag) + '</b><span>' + esc(o.txt) + (o.ir ? ' <button class="btn sm ghost" data-a="aba" data-v="' + o.ir + '">abrir</button>' : '') + '</span></div>'; }).join('') + '</section>';
     h += '<section class="card"><div class="row between"><h3>' + c.def.bandeira + ' ' + esc(c.def.nome) + ' agora</h3><span class="pill ' + (c.aprov >= 45 ? 'good' : c.aprov < 30 ? 'bad' : '') + '">governo ' + Math.round(c.aprov) + '% aprovação</span></div>' +
       '<p class="small">' + esc(c.def.chefeGov) + ': <b>' + esc(c.gov.chefe) + '</b> (' + esc(U.byId(c.partidos, c.gov.chefePartido).sigla) + ')' + (c.def.sistema !== 'presidencial' && c.gov.chefeEstado ? ' · ' + esc(c.def.chefeEstado) + ': ' + esc(c.gov.chefeEstado) : '') + '</p>' +
+      (c.corteChefe ? '<p class="small muted">' + esc(c.def.corte) + ': presidido por ' + esc(c.corteChefe.nome) + (c.bcChefe ? ' · ' + esc(c.def.bc) + ': ' + esc(c.bcChefe.nome) : '') + '</p>' : '') +
       '<p class="small muted">Base do governo: ' + c.gov.coal.map(function (id) { return U.byId(c.partidos, id).sigla; }).join(', ') + ' — ' + PG.mundo.cadeirasCoal(c) + ' de ' + c.def.camara.total + ' cadeiras' + (c.gov.minoria ? ' (minoria)' : '') + '.</p>' +
       '<div class="grid g3">' + miniInd('PIB', c.eco.cres, '%', c.hist.cres) + miniInd('Inflação', c.eco.inf, '%', c.hist.inf) + miniInd('Desemprego', c.eco.des, '%', c.hist.des) + '</div>' +
       '<p class="small muted">Próximas eleições: ' + Object.keys(c.eleicoes).map(function (k2) { return nomeEleicao(k2) + ' ' + U.data(c.eleicoes[k2]); }).join(' · ') + (c.ue ? ' · europeias ' + U.data(G.ue.proxEleicao) : '') + '</p></section></div>';
@@ -367,7 +368,7 @@ PG.ui = (function () {
     h += '<div class="grid g4">' + card('Crescimento do PIB (anual)', E.cres, '%', c.hist.cres, P.potencial, 'potencial ' + U.fmt(P.potencial + ((c.est && c.est.pib) || 0), 1) + '%', true) +
       card('Inflação (12 meses)', E.inf, '%', c.hist.inf, P.meta, 'meta ' + U.fmt(P.meta, 1) + '%', false) +
       card('Desemprego', E.des, '%', c.hist.des, null, 'taxa natural ' + U.fmt(P.uNat, 1) + '%', false) +
-      card('Juros básicos', E.juros, '%', c.hist.juros, null, (c.euro ? 'definidos pelo BCE' : esc(d.bc || 'banco central')) + (c.bcAutonomo ? ' · autônomo' : ' · sem autonomia'), false) +
+      card('Juros básicos', E.juros, '%', c.hist.juros, null, (c.euro ? 'definidos pelo BCE' : esc(d.bc || 'banco central')) + (c.bcAutonomo ? ' · autônomo' : ' · sem autonomia') + (c.bcChefe ? ' · presidente: ' + esc(c.bcChefe.nome) : ''), false) +
       card('Dívida pública / PIB', E.divida, '%', c.hist.divida, null, null, false) +
       card('Déficit nominal / PIB', E.deficit, '%', c.hist.deficit, 3, (E.deficitPrim < 0 ? 'superávit primário ' + U.fmt(-E.deficitPrim, 1) : 'déficit primário ' + U.fmt(E.deficitPrim, 1)) + '% + juros da dívida ' + U.fmt(E.juroMedio * E.divida / 100, 1) + '% do PIB', false) +
       card('Confiança do mercado', E.conf, '', c.hist.conf, 50, P.emergente ? 'afeta o risco-país' : null, true) +

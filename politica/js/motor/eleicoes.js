@@ -74,6 +74,7 @@ PG.eleicoes = (function () {
     var ml = PG.mapa.apurar(G, c, top);
     c.ultimaEleicaoLeg = { t: G.t, tipo: 'legislativa', cargo: c.def.camara.nome, mapa: ml.regs.length ? PG.mapa.resumo(ml, c) : null };
     c.ultimaEleicao = { t: G.t, tipo: 'legislativa', res: r };
+    PG.elenco.aposentadoriaEleitoral(G, c);
     PG.bast.atualizaAposEleicao(G, c);
   }
 

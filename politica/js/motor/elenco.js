@@ -73,16 +73,47 @@ PG.elenco = (function () {
       var c = G.paises[k]; if (!c.politicos) continue;
       c.politicos.slice().forEach(function (n) {
         var id = idade(G, n);
-        var p = id >= 72 ? (id - 70) * 0.0035 : id >= 66 ? 0.0012 : 0.0003;
+        // no meio do mandato quase ninguém sai: só por idade muito avançada ou saúde
+        var p = n.real ? (id >= 86 ? 0.006 : id >= 80 ? 0.0015 : 0.0002) : (id >= 80 ? 0.008 : id >= 70 ? 0.002 : 0.0004);
         if (n.nome === c.gov.chefe || n.nome === c.gov.chefeEstado) return; // ninguém larga a chefia no meio do mandato
         if (!U.chance(p)) return;
         aposentar(G, c, n);
       });
-      // monarcas e chefes de Estado reais envelhecem também
+    }
+    autoridadesMes(G);
+  }
+
+  // em ano de eleição é que os políticos decidem não concorrer de novo
+  function aposentadoriaEleitoral(G, c) {
+    (c.politicos || []).slice().forEach(function (n) {
+      if (n.nome === c.gov.chefe || n.nome === c.gov.chefeEstado) return;
+      var id = idade(G, n);
+      var p = id >= 73 ? U.clamp((id - 72) * 0.07, 0, 0.8) : id >= 66 ? 0.05 : 0.01;
+      if (U.chance(p)) aposentar(G, c, n, true);
+    });
+  }
+
+  // presidentes de bancos centrais e de cortes supremas
+  function autoridades(G) {
+    for (var k in G.paises) {
+      var c = G.paises[k], bc = c.euro ? PG.BC_REAIS.euro : PG.BC_REAIS[k], ct = PG.CORTES_REAIS[k];
+      c.bcChefe = bc ? { nome: bc[0], nasc: bc[1], ate: bc[2], real: true } : { nome: U.nome(c.def.lang), nasc: U.ano(0) - U.rint(48, 66), ate: U.rint(6, 48) };
+      c.corteChefe = ct ? { nome: ct[0], nasc: ct[1], ate: ct[2], real: true } : { nome: U.nome(c.def.lang), nasc: U.ano(0) - U.rint(55, 72), ate: U.rint(6, 36) };
+    }
+  }
+  function autoridadesMes(G) {
+    for (var k in G.paises) {
+      var c = G.paises[k];
+      [['bcChefe', 'presidência do ' + c.def.bc, 48], ['corteChefe', 'presidência do(a) ' + c.def.corte, 24]].forEach(function (x) {
+        var a = c[x[0]]; if (!a || a.ate > G.t) return;
+        var novo = U.nome(c.def.lang);
+        PG.mundo.noticia(G, c.id, novo + ' assume a ' + x[1] + ' no lugar de ' + a.nome + ', cujo mandato terminou.', 'governo');
+        c[x[0]] = { nome: novo, nasc: U.ano(G.t) - U.rint(50, 66), ate: G.t + x[2] };
+      });
     }
   }
 
-  function aposentar(G, c, n) {
+  function aposentar(G, c, n, eleicao) {
     var pa = U.byId(c.partidos, n.partido);
     var nome = U.nome(c.def.lang);
     var suc = { id: U.uid('np'), nome: nome, partido: n.partido, cargo: n.cargo, casa: n.casa, faccao: n.faccao, influencia: n.influencia, ganancia: U.clamp(U.rand() * 0.8, 0, 1), lealdade: 0.35 + U.rand() * 0.6,
@@ -93,7 +124,7 @@ PG.elenco = (function () {
     if (pa && pa.lider === n.nome) pa.lider = nome;
     (c.gov.ministros || []).forEach(function (m) { if (m.nome === n.nome) { m.nome = nome; m.real = false; } });
     if (c.gov.vice === n.nome) c.gov.vice = nome;
-    var txt = n.nome + ' (' + (pa ? pa.sigla : 'sem partido') + '), ' + idade(G, n) + ' anos, anuncia a aposentadoria da vida pública. ' + nome + ' assume como ' + n.cargo.toLowerCase().replace(/^(ministra?o?)/, '$1') + '.';
+    var txt = n.nome + ' (' + (pa ? pa.sigla : 'sem partido') + '), ' + idade(G, n) + ' anos, ' + (eleicao ? 'decide não disputar mais eleições e deixa a vida pública.' : 'anuncia a aposentadoria da vida pública.') + ' ' + nome + ' assume como ' + n.cargo.toLowerCase().replace(/^(ministra?o?)/, '$1') + '.';
     PG.mundo.noticia(G, c.id, txt, n.real ? 'governo' : 'npc');
   }
 
@@ -181,5 +212,5 @@ PG.elenco = (function () {
     return { msg: 'O governo caiu.' };
   }
 
-  return { aplicar: aplicar, orgsReais: orgsReais, candidatoPartido: candidatoPartido, mes: mes, idade: idade, candidatosMinistro: candidatosMinistro, nomearMinistro: nomearMinistro, pedirImpeachment: pedirImpeachment, mocaoCensura: mocaoCensura };
+  return { aposentadoriaEleitoral: aposentadoriaEleitoral, autoridades: autoridades, autoridadesMes: autoridadesMes, aplicar: aplicar, orgsReais: orgsReais, candidatoPartido: candidatoPartido, mes: mes, idade: idade, candidatosMinistro: candidatosMinistro, nomearMinistro: nomearMinistro, pedirImpeachment: pedirImpeachment, mocaoCensura: mocaoCensura };
 })();
