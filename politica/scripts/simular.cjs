@@ -1,8 +1,8 @@
 // Roda o motor sem interface: node politica/scripts/simular.cjs [pais] [meses] [semente]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
-const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/motor/ia.js',
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -20,6 +20,9 @@ for (let i = 0; i < meses; i++) {
     if (casa) G.paises[pais].projetos.filter(b => b.estado==='tramitando' && b.proxVotacao===G.t).forEach(b => PG.carreira.votar(G, b.id, U.chance(0.6)?'sim':'nao'));
     G.paises[pais].projetos.filter(b => b.estado==='sancao').forEach(b => PG.carreira.decidirSancao(G, b.id, U.chance(0.7)));
     if (G.cartaPendente) PG.carreira.resolveCarta(G, 0);
+    (G.recados || []).filter(r => !r.resolvido).forEach(r => PG.bast.responderRecado(G, r.id, U.pick(r.opcoes).acao));
+    { const c0 = G.paises[pais], bs = c0.projetos.filter(b => b.estado === 'tramitando');
+      if (bs.length && c0.politicos && U.chance(0.5)) { const ofs = PG.bast.ofertasDisponiveis(G, p, true); const r = PG.bast.negociar(G, U.pick(c0.politicos).id, U.pick(bs).id, [U.pick(ofs)], 'favor'); if (r.erro) console.log('neg erro', r.erro); } }
     const acs = PG.acoes.disponiveis(G);
     for (let k = 0; k < 6; k++) {
       const a = U.pick(acs); let arg;
@@ -37,7 +40,7 @@ for (let i = 0; i < meses; i++) {
       else if (a.arg === 'org') arg = U.pick(PG.ORGS).id;
       else if (a.arg === 'pais') arg = U.pick(PG.mundo.todos(G).filter(c => c.id !== pais)).id;
       else if (a.arg === 'orcamento') arg = U.pick([-1,0,1]);
-      if (a.id === 'aposentar' || a.id === 'trocar_partido' || a.id === 'renunciar') continue;
+      if (['aposentar','trocar_partido','renunciar','def_delatar'].includes(a.id)) continue;
       PG.acoes.executar(G, a.id, arg);
     }
     PG.jogo.avancar(G);
@@ -53,4 +56,7 @@ console.log('Histórico:', p.historico.map(h => PG.carreira.cargoDef(pais, h.car
 console.log('Leis aprovadas do jogador:', p.leisAprovadas.length, '| leis em vigor:', Object.keys(c.leis).length, '| projetos:', c.projetos.length);
 console.log('Registro (10):'); p.registro.slice(0, 10).forEach(r => console.log('  ', U.data(r.t), r.txt));
 console.log('Notícias (12):'); G.noticias.slice(0, 12).forEach(n => console.log('  ', U.data(n.t), n.pais, n.txt));
+console.log('Políticos:', c.politicos.length, 'facções:', c.faccoes.map(f=>f.nome.slice(0,20)+':'+Math.round(f.rel)).join(', '));
+console.log('Jornal (8):'); (G.jornal||[]).filter(n=>n.jogador).slice(0,8).forEach(n => console.log('  ', U.data(n.t), n.escopo, n.jornal, '|', n.manchete, '|', n.linha, n.tom));
+console.log('Promessas:', (p.promessas||[]).map(x=>x.estado).join(','), '| provas', (p.provas||[]).length, '| investigação', JSON.stringify(p.investigacao));
 console.log('Tamanho do save:', (JSON.stringify(G).length/1024).toFixed(0), 'KB', '| erros', erros);

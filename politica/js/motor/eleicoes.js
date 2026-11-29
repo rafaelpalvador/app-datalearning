@@ -71,6 +71,7 @@ PG.eleicoes = (function () {
     var top = r.slice(0, 4).map(function (x) { var p = U.byId(c.partidos, x.id); return p.sigla + ' ' + U.fmt(x.pct, 1) + '% (' + p.cad + ' cadeiras, ' + U.sinal(p.cad - antes[p.id], 0) + ')'; });
     PG.mundo.noticia(G, c.id, 'Eleições para o(a) ' + c.def.camara.nome + ': ' + top.join(' · ') + '.', 'eleicao');
     c.ultimaEleicao = { t: G.t, tipo: 'legislativa', res: r };
+    PG.bast.atualizaAposEleicao(G, c);
   }
 
   // Eleição presidencial (NPC ou com o jogador)

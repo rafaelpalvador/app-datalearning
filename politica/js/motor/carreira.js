@@ -173,6 +173,7 @@ PG.carreira = (function () {
     p.prest += 5; p.fama += 4;
     p.leisAprovadas.push({ t: G.t, nome: PG.leg.nomeProjeto(bill), pais: c ? c.id : 'ue' });
     registro(G, p, 'Sua proposta "' + PG.leg.nomeProjeto(bill) + '" foi aprovada.');
+    if (c) PG.bast.repercussao(G, 'Aprovada a lei "' + PG.leg.nomeProjeto(bill) + '", de autoria de ' + p.nome + '.', { pol: bill.pol, revogar: bill.revogar, valencia: 0.6, detalhe: (PG.eco.POL[bill.pol] || {}).desc });
     conquista(G, p, 'primeira_lei', 'Primeira lei aprovada');
     if (p.leisAprovadas.length >= 10) conquista(G, p, 'legislador', 'Dez leis aprovadas');
     limites(p);
@@ -539,23 +540,6 @@ PG.carreira = (function () {
     if (p.local) { alvo = alvo * 0.7 + p.local.aprov * 0.3; p.local.aprov += (50 - p.local.aprov) * 0.02 + (p.local.caixa < 0 ? -1 : 0); p.local.caixa += 0.5; }
     p.pop += (alvo - p.pop) * 0.06;
     for (var g in p.grupos) p.grupos[g] *= 0.995;
-    // investigação por corrupção
-    if (p.risco > 0 && !p.investigado && U.chance(p.risco * 0.05)) {
-      p.investigado = G.t;
-      registro(G, p, 'A Polícia Federal e o Ministério Público abrem investigação sobre você.');
-      PG.mundo.noticia(G, p.pais, 'Operação policial cumpre mandados contra ' + p.nome + '.', 'jogador');
-      p.pop -= 10; p.rep -= 15;
-    }
-    if (p.investigado && G.t - p.investigado >= 8) {
-      var culpa = U.chance(U.clamp(p.risco, 0.1, 0.9));
-      if (culpa) {
-        registro(G, p, 'Você é condenado(a) em segunda instância: perde o cargo e fica inelegível por 8 anos (Ficha Limpa).');
-        PG.mundo.noticia(G, p.pais, 'Justiça condena ' + p.nome + ' por corrupção e lavagem de dinheiro.', 'jogador');
-        if (p.mandato) encerra(G, p, 'mandato'); if (p.funcao) encerra(G, p, 'funcao');
-        p.inelegivelAte = G.t + 96; p.prest -= 20; p.candidatura = null; p.lider = false;
-      } else { registro(G, p, 'A investigação é arquivada por falta de provas.'); p.rep += 8; }
-      p.investigado = false; p.risco *= 0.4;
-    }
     // ministro em governo impopular pode cair na reforma ministerial
     if (p.funcao && cargoDef(p.pais, p.funcao.cargo).tipo === 'ministro' && c.aprov < 30 && U.chance(0.03)) demitir(G, p, 'Reforma ministerial.');
     // funções com prazo
@@ -641,6 +625,7 @@ PG.carreira = (function () {
     if (b.votoJogador[b.etapa]) return;
     b.votoJogador[b.etapa] = voto;
     reacaoVoto(G, p, b, voto);
+    PG.bast.aposVoto(G, b, voto);
   }
 
   function decidirSancao(G, billId, sancionar) {

@@ -16,7 +16,7 @@ PG.leg = (function () {
 
   function apoioPartido(G, c, partido, bill) {
     var pol = polDe(bill);
-    var x = alinhamento(pol.pos, partido.pos, bill.revogar) * 2.4;
+    var x = alinhamento(pol.pos, partido.pos, bill.revogar) * 2.4 * (1 - (bill.diluicao || 0));
     var noGov = c.gov && c.gov.coal.indexOf(partido.id) >= 0;
     var autorGov = bill.autor.tipo === 'governo' || (bill.autor.tipo === 'jogador' && bill.autor.governo);
     if (autorGov) x += noGov ? 1.1 : -0.45;
@@ -51,10 +51,11 @@ PG.leg = (function () {
     var votoJ = null;
     var jogadorAqui = p.pais === c.id && PG.carreira.votaEm(p, casa);
     if (jogadorAqui) votoJ = bill.votoJogador && bill.votoJogador[bill.etapa] || 'ausente';
+    var esp = PG.bast.esperado(G, c, bill, casa);
     c.partidos.forEach(function (pa) {
       var n = cadeiras(pa, casa); if (!n) return;
+      var pr = esp[pa.id] && esp[pa.id].n ? esp[pa.id].sim / esp[pa.id].n : apoioPartido(G, c, pa, bill);
       if (jogadorAqui && pa.id === p.partido) n -= 1;
-      var pr = apoioPartido(G, c, pa, bill);
       var aus = Math.round(n * 0.03);
       var presentes = n - aus;
       var sim = Math.round(presentes * U.clamp(pr + U.gauss() * 0.04, 0, 1));
@@ -104,7 +105,7 @@ PG.leg = (function () {
   function aplicar(G, c, bill, provisorio) {
     var pol = POL[bill.pol];
     if (bill.revogar) { delete c.leis[bill.pol]; if (c.iniciais[bill.pol]) c.revogadas[bill.pol] = G.t; }
-    else c.leis[bill.pol] = { desde: G.t, autor: bill.autor.nome, provisorio: !!provisorio };
+    else c.leis[bill.pol] = { desde: G.t, autor: bill.autor.nome, provisorio: !!provisorio, peso: 1 - (bill.diluicao || 0) };
     if (pol.especial === 'bc') c.bcAutonomo = !bill.revogar;
     if (pol.especial === 'desinflacao' && !bill.revogar) { c.eco.ancora = c.par.meta + 1.5; c.par.inercia = 0.8; c.confExtra = 15; }
     if (pol.especial === 'tarifas' && !bill.revogar && (c.id === 'us' || c.eco.pib > 5000)) PG.mundo.guerraComercial(G, c);

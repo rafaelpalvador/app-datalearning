@@ -215,6 +215,18 @@ label.f small { font-weight: 400; color: var(--ink-3); }
 .eixo .trk i { position: absolute; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); transform: translateX(-50%); border: 2px solid var(--surface); }
 .eixo span:last-child { text-align: right; }
 
+/* imprensa */
+.jornal { gap: 10px; }
+.masthead { font-family: 'Old Standard TT', 'Times New Roman', Georgia, serif; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; }
+.materia { display: flex; flex-direction: column; gap: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
+.materia.principal b { font-size: 1.05rem; line-height: 1.3; }
+/* conversa */
+.chat { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
+.msg { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border-radius: 10px; max-width: 85%; font-size: .92rem; }
+.msg.eu { align-self: flex-end; background: var(--accent-soft); }
+.msg.ele { align-self: flex-start; background: var(--surface-2); }
+.chk { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; cursor: pointer; }
+
 /* navegação inferior no celular */
 .bottomnav { display: none; }
 @media (max-width: 860px) {

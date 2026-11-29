@@ -129,7 +129,7 @@ PG.ui = (function () {
   }
 
   // ================= jogo =================
-  var ABAS = [['gabinete', 'Gabinete'], ['plenario', 'Plenário'], ['economia', 'Economia'], ['mundo', 'Mundo'], ['carreira', 'Carreira'], ['noticias', 'Notícias'], ['enciclopedia', 'Enciclopédia']];
+  var ABAS = [['gabinete', 'Gabinete'], ['plenario', 'Plenário'], ['bastidores', 'Bastidores'], ['imprensa', 'Imprensa'], ['economia', 'Economia'], ['mundo', 'Mundo'], ['carreira', 'Carreira'], ['enciclopedia', 'Enciclopédia']];
 
   function pendencias(G) {
     var p = G.jogador, c = G.paises[p.pais], n = 0;
@@ -145,13 +145,14 @@ PG.ui = (function () {
   function telaJogo() {
     var G = PG.G, p = G.jogador, c = G.paises[p.pais];
     var pend = pendencias(G);
+    var nRec = (G.recados || []).filter(function (r) { return !r.resolvido; }).length;
     var h = '<div class="app"><aside class="side">' + ficha(G) + '</aside><div class="main">';
     h += '<div class="topbar"><span class="data">' + U.MESES_LONGOS[U.mes(G.t)] + ' ' + U.ano(G.t) + '</span><span>' + c.def.bandeira + '</span><span class="small muted esconder-sm">' + esc(c.def.nome) + '</span><span class="spacer"></span>' +
       '<span class="small muted agenda-txt">Agenda ' + p.pa + '/' + p.paMax + '</span><button class="btn primary" data-a="encerrar">Encerrar mês →</button></div>';
-    h += '<nav class="tabs" role="tablist">' + ABAS.map(function (a) { return '<button role="tab" data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? ' <span class="badge">' + pend + '</span>' : '') + (a[0] === 'gabinete' && G.cartaPendente ? ' <span class="badge">!</span>' : '') + '</button>'; }).join('') + '</nav>';
-    h += '<div class="content">' + ({ gabinete: abaGabinete, plenario: abaPlenario, economia: abaEconomia, mundo: abaMundo, carreira: abaCarreira, noticias: abaNoticias, enciclopedia: abaEnciclopedia }[UI.aba])(G) + '</div>';
+    h += '<nav class="tabs" role="tablist">' + ABAS.map(function (a) { return '<button role="tab" data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? ' <span class="badge">' + pend + '</span>' : '') + (a[0] === 'gabinete' && G.cartaPendente ? ' <span class="badge">!</span>' : '') + (a[0] === 'bastidores' && nRec ? ' <span class="badge">' + nRec + '</span>' : '') + '</button>'; }).join('') + '</nav>';
+    h += '<div class="content">' + ({ gabinete: abaGabinete, plenario: abaPlenario, economia: abaEconomia, mundo: abaMundo, carreira: abaCarreira, noticias: abaImprensa, bastidores: abaBastidores, imprensa: abaImprensa, enciclopedia: abaEnciclopedia }[UI.aba] || abaGabinete)(G) + '</div>';
     h += '</div></div>';
-    h += '<nav class="bottomnav">' + ABAS.map(function (a) { return '<button data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? '<span class="badge">' + pend + '</span>' : '') + '</button>'; }).join('') + '</nav>';
+    h += '<nav class="bottomnav">' + ABAS.map(function (a) { return '<button data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? '<span class="badge">' + pend + '</span>' : '') + (a[0] === 'bastidores' && nRec ? '<span class="badge">' + nRec + '</span>' : '') + '</button>'; }).join('') + '</nav>';
     if (UI.modal) h += modalHTML(G);
     raiz.innerHTML = h;
   }
@@ -171,6 +172,7 @@ PG.ui = (function () {
     }
     if (p.investigado) h += '<span class="pill bad">Sob investigação desde ' + U.data(p.investigado) + '</span>';
     if (p.aposentado) h += '<span class="pill warn">Carreira encerrada</span>';
+    h += '<div class="row between"><span class="small muted">IA</span><button class="btn sm ' + (PG.ia.pronto() ? '' : 'ghost') + '" data-a="ia">' + esc(PG.ia.pronto() ? (PG.ia.ocupada() ? 'trabalhando… ' : '') + PG.ia.PROV[PG.ia.cfg.provedor].nome : 'desligada · ligar') + '</button></div>';
     h += '<div class="side-foot"><button class="btn sm" data-a="salvar">Salvar</button><button class="btn sm" data-a="exportar">Exportar</button><button class="btn sm ghost" data-a="tema">Tema</button><button class="btn sm ghost" data-a="novo">Novo jogo</button></div>';
     return h;
   }
@@ -242,8 +244,8 @@ PG.ui = (function () {
 
   // ----- Plenário -----
   function previsao(G, c, b) {
-    var casa = casaBill(c, b), sim = 0, tot = 0;
-    c.partidos.forEach(function (pa) { var n = casa === 'senado' ? pa.sen : pa.cad; tot += n; sim += n * PG.leg.apoioPartido(G, c, pa, b); });
+    var casa = casaBill(c, b), sim = 0, tot = 0, esp = PG.bast.esperado(G, c, b, casa);
+    c.partidos.forEach(function (pa) { var x = esp[pa.id]; if (!x) return; tot += x.n; sim += x.sim; });
     var L = PG.leg.limiar(c, b, casa, b.retorno ? { retorno: true } : null);
     return { sim: Math.round(sim), nao: Math.round(tot - sim), L: L, casa: casa };
   }
@@ -273,6 +275,7 @@ PG.ui = (function () {
       var pv = previsao(G, c, b);
       var lim = pv.L.tipo === 'simples' ? 'maioria simples' : pv.L.tipo === 'cloture' ? pv.L.n + ' votos para encerrar o debate (filibuster)' : pv.L.n + ' votos (' + pv.L.tipo + ')';
       h += '<p class="small">Votação em <b>' + U.dataLonga(b.proxVotacao) + '</b> no(a) ' + esc(pv.casa === 'senado' ? c.def.senado.nome : c.def.camara.nome) + '. Previsão: <b class="num">' + pv.sim + ' sim × ' + pv.nao + ' não</b>. Precisa de ' + lim + (pv.L.reconciliacao ? ' (reconciliação orçamentária)' : '') + '.</p>';
+      if (p.pais === c.id && (K.casaDoJogador(p) || PG.bast.temPoder(G, p))) h += '<div class="row"><button class="btn sm" data-a="negociarBill" data-v="' + b.id + '">Negociar votos</button>' + (b.acordos && b.acordos.length ? '<span class="small muted">' + b.acordos.length + ' acordo(s) fechado(s)' + (b.diluicao ? ' · texto desidratado ' + Math.round(b.diluicao * 100) + '%' : '') + '</span>' : '') + '</div>';
       if (votaAgora) {
         var meu = U.byId(c.partidos, p.partido), orient = PG.leg.apoioPartido(G, c, meu, b) > 0.5 ? 'SIM' : 'NÃO';
         var al = PG.leg.alinhamento(pol.pos, p.pos, b.revogar);
@@ -475,6 +478,17 @@ PG.ui = (function () {
   function modalHTML(G) {
     var m = UI.modal, p = G.jogador, c = G.paises[p.pais];
     if (m.tipo === 'resumo') return resumoHTML(G, m);
+    if (m.tipo === 'neg') return modalNegociar(G, m);
+    if (m.tipo === 'conversa') return modalConversa(G, m);
+    if (m.tipo === 'lei') return modalLei(G, m);
+    if (m.tipo === 'ia') return modalIA(G);
+    if (m.tipo === 'escolherNpc') {
+      var bE = U.byId(c.projetos, m.bill);
+      return modalBase('Negociar votos', esc(PG.leg.nomeProjeto(bE)), '<p class="small">Com quem você quer falar? Líderes orientam bancadas inteiras; coordenadores de frentes movem votos de vários partidos.</p><div class="opcao-lista">' + c.politicos.slice().sort(function (x, y) { return y.influencia - x.influencia; }).map(function (n) {
+        var al = PG.leg.alinhamento(PG.leg.polDe(bE).pos, n.pos, bE.revogar);
+        return '<button class="opcao" data-a="negociar" data-v="' + n.id + '"><span class="tt"><span>' + esc(n.nome) + ' · ' + esc(PG.bast.sigla(c, n.partido)) + '</span><span class="row" style="gap:4px"><span class="pill">' + n.influencia + ' votos</span><span class="pill ' + (al > 0.2 ? 'good' : al < -0.2 ? 'bad' : '') + '">' + (al > 0.2 ? 'a favor' : al < -0.2 ? 'contra' : 'indeciso') + '</span>' + relPill(n.rel) + '</span></span><span class="small muted">' + esc(n.cargo) + '</span></button>';
+      }).join('') + '</div>', '');
+    }
     if (m.tipo === 'texto') return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal" role="dialog" aria-modal="true"><div class="modal-h"><h3>' + esc(m.titulo) + '</h3><button class="btn sm ghost" data-a="fechar">Fechar</button></div><div class="modal-b">' + m.html + '</div></div></div>';
     var a = U.byId(PG.acoes.LISTA, m.acao), corpo = '', titulo = a.nome;
     function op(v, tt, sub, dis, extra) { return '<button class="opcao" data-a="arg" data-v="' + esc(typeof v === 'string' ? v : JSON.stringify(v)) + '"' + (dis ? ' disabled' : '') + '><span class="tt"><span>' + tt + '</span>' + (extra || '') + '</span>' + (sub ? '<span class="small muted">' + sub + '</span>' : '') + '</button>'; }
@@ -520,13 +534,14 @@ PG.ui = (function () {
   function seletorPolitica(G, a) {
     var p = G.jogador, c = G.paises[p.pais];
     var area = a.arg === 'politica_area' ? p.funcao.area : null;
-    var lista = PG.POLITICAS.filter(function (x) {
+    var lista = PG.leisCustom.todas(G).filter(function (x) {
+      if (x.custom && x.autor !== p.nome && a.id !== 'propor_gov') return false;
       if (area && x.area !== area) return false;
       if (UI.polArea !== 'todas' && !area && x.area !== UI.polArea) return false;
       if (UI.polBusca && (x.nome + ' ' + x.exemplo).toLowerCase().indexOf(UI.polBusca.toLowerCase()) < 0) return false;
       return true;
     });
-    var h = '';
+    var h = '<div class="card flat" style="padding:12px"><div class="row between"><span class="small"><b>Quer algo que não está na lista?</b> Escreva a sua própria lei.</span><button class="btn sm primary" data-a="redigir">Redigir lei própria</button></div></div>';
     if (!area) h += '<div class="row"><input type="text" id="pol-busca" placeholder="Buscar política ou exemplo (ex.: Bolsa Família, NHS)" value="' + esc(UI.polBusca) + '" style="flex:1;min-width:200px"></div><div class="row">' + ['todas'].concat(Object.keys(PG.AREAS)).map(function (k) { return '<button class="btn sm' + (UI.polArea === k ? ' primary' : '') + '" data-a="polArea" data-v="' + k + '">' + (k === 'todas' ? 'Todas' : esc(PG.AREAS[k])) + '</button>'; }).join('') + '</div>';
     else h += '<p class="small">Sua pasta: <b>' + esc(PG.AREAS[area]) + '</b>.</p>';
     h += lista.map(function (x) {
@@ -536,7 +551,7 @@ PG.ui = (function () {
       if (!err && a.id === 'mp') { if (c.def.leg.mp && x.pec && x.pec.indexOf(c.id) >= 0) err = 'Medida provisória não trata de matéria constitucional.'; if (!c.def.leg.mp && !x.decreto) err = 'Exige lei: não pode ser feito por ' + c.def.leg.decreto + '.'; }
       var ap = PG.eco.apoioPublico(x, rev), al = PG.leg.alinhamento(x.pos, p.pos, rev);
       var pec = x.pec && x.pec.indexOf(c.id) >= 0;
-      return '<button class="opcao" data-a="arg" data-v="' + esc(JSON.stringify({ pol: x.id, revogar: rev })) + '"' + (err ? ' disabled' : '') + '><span class="tt"><span>' + (rev ? 'Revogar: ' : '') + esc(x.nome) + '</span><span class="row" style="gap:4px"><span class="pill ' + (ap >= 55 ? 'good' : ap < 45 ? 'bad' : '') + '">' + U.fmt(ap, 0) + '% a favor</span><span class="pill ' + (al > 0.2 ? 'good' : al < -0.2 ? 'bad' : '') + '">' + (al > 0.2 ? 'você apoia' : al < -0.2 ? 'contra suas ideias' : 'neutra p/ você') + '</span>' + (pec ? '<span class="pill warn">emenda constitucional</span>' : '') + '</span></span>' +
+      return '<button class="opcao" data-a="arg" data-v="' + esc(JSON.stringify({ pol: x.id, revogar: rev })) + '"' + (err ? ' disabled' : '') + '><span class="tt"><span>' + (rev ? 'Revogar: ' : '') + esc(x.nome) + (x.custom ? ' <span class="pill accent">sua lei</span>' : '') + '</span><span class="row" style="gap:4px"><span class="pill ' + (ap >= 55 ? 'good' : ap < 45 ? 'bad' : '') + '">' + U.fmt(ap, 0) + '% a favor</span><span class="pill ' + (al > 0.2 ? 'good' : al < -0.2 ? 'bad' : '') + '">' + (al > 0.2 ? 'você apoia' : al < -0.2 ? 'contra suas ideias' : 'neutra p/ você') + '</span>' + (pec ? '<span class="pill warn">emenda constitucional</span>' : '') + '</span></span>' +
         '<span class="small muted">' + esc(x.exemplo) + '</span><span class="row" style="gap:4px">' + efeitosChips(x.ef, rev) + '</span>' + (err ? '<span class="small down">' + esc(err) + '</span>' : '') + '</button>';
     }).join('');
     return h;
@@ -548,7 +563,219 @@ PG.ui = (function () {
     function d(v, l) { return '<span class="pill ' + (v > 0.4 ? 'good' : v < -0.4 ? 'bad' : '') + '">' + l + ' ' + U.sinal(v, 1) + '</span>'; }
     return '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="Resumo do mês"><div class="modal-h"><div class="stack" style="gap:2px"><span class="eyebrow">Fim de ' + U.MESES_LONGOS[U.mes(G.t - 1)] + ' de ' + U.ano(G.t - 1) + '</span><h3>O que aconteceu</h3></div></div><div class="modal-b"><div class="row">' + d(r.pop, 'popularidade') + d(r.prest, 'prestígio') + d(r.fama, 'notoriedade') + '</div>' +
       (r.mudouCargo ? '<p><b>Mudança na sua situação:</b> ' + esc(K.tituloAtual(p)) + '</p>' : '') +
+      (function () { var cl = (G.jornal || []).filter(function (x) { return x.jogador && x.t >= G.t - 1; }).slice(0, 6); return cl.length ? '<div class="stack"><b class="small">Você na imprensa</b>' + cl.map(function (x) { return '<div class="small"><b>' + esc(x.jornal) + '</b>: ' + esc(x.manchete) + ' <span class="pill ' + (x.tom > 0.3 ? 'good' : x.tom < -0.3 ? 'bad' : '') + '">' + (x.tom > 0.3 ? 'favorável' : x.tom < -0.3 ? 'desfavorável' : 'neutra') + '</span></div>'; }).join('') + '</div>' : ((G.recados || []).some(function (x) { return !x.resolvido; }) ? '' : ''); })() +
+      ((G.recados || []).filter(function (x) { return !x.resolvido; }).length ? '<p class="small"><b>' + (G.recados || []).filter(function (x) { return !x.resolvido; }).length + ' recado(s)</b> esperando resposta em Bastidores.</p>' : '') +
       '<div class="news">' + (novas.length ? novas.map(function (n) { var pc = PG.mundo.pais(G, n.pais); return '<div class="news-item' + (n.tipo === 'jogador' ? ' jogador' : '') + '"><span class="d">' + (pc ? pc.def.bandeira : n.pais === 'ue' ? 'UE' : '🌐') + '</span><span>' + esc(n.txt) + '</span></div>'; }).join('') : '<p class="empty">Um mês tranquilo.</p>') + '</div></div><div class="modal-f"><button class="btn primary" data-a="fechar">Continuar</button></div></div></div>';
+  }
+
+  // ================= Bastidores =================
+  function relPill(v) { v = Math.round(v); return '<span class="pill ' + (v >= 25 ? 'good' : v <= -25 ? 'bad' : '') + '">' + (v > 0 ? '+' : '') + v + '</span>'; }
+  function abaBastidores(G) {
+    var p = G.jogador, c = G.paises[p.pais], h = '';
+    if (!c.politicos) PG.bast.iniciar(G, c);
+    var rec = (G.recados || []).filter(function (r) { return !r.resolvido; });
+    h += '<div class="row between"><h2>Bastidores</h2><span class="small muted">' + (PG.ia.pronto() ? 'Conversas com IA ativas: ' + esc(PG.ia.rotulo()) : 'IA desligada: negociação por propostas. Ligue a IA para conversar livremente.') + ' <button class="btn sm" data-a="ia">Configurar IA</button></span></div>';
+    h += '<section class="card' + (rec.length ? ' alert' : '') + '"><h3>Recados no gabinete</h3>' + (rec.length ? rec.map(function (r) {
+      return '<div class="stack" style="padding:10px 0;border-bottom:1px solid var(--line)"><b>' + esc(r.titulo) + '</b><span class="small">' + esc(r.texto) + '</span><div class="row">' + r.opcoes.map(function (o) { return '<button class="btn sm' + (/Recusar|recusar/.test(o.txt) ? '' : ' primary') + '" data-a="recado" data-id="' + r.id + '" data-v="' + o.acao + '">' + esc(o.txt) + '</button>'; }).join('') + '</div></div>';
+    }).join('') : '<p class="empty">Ninguém pediu nada este mês. Com mais poder, mais gente bate à sua porta.</p>') + '</section>';
+    // investigação
+    var inv = p.investigacao;
+    if (inv || (p.provas || []).length) {
+      var fases = ['imprensa', 'inquerito', 'denuncia', 'julgamento'], nomes = { imprensa: 'Reportagens', inquerito: 'Inquérito', denuncia: 'Denúncia', julgamento: 'Julgamento' + (inv && inv.foro ? ' no Supremo (foro)' : '') };
+      h += '<section class="card"><div class="row between"><h3>' + (inv ? esc(inv.nome) : 'Seu rastro') + '</h3><span class="pill ' + (p.risco > 0.4 ? 'bad' : p.risco > 0.15 ? 'warn' : '') + '">risco ' + Math.round(Math.min(1, p.risco) * 100) + '%</span></div>' +
+        (inv ? '<div class="trilha">' + fases.map(function (f) { var i = fases.indexOf(f), a = fases.indexOf(inv.fase); return '<span class="' + (i < a ? 'feito' : i === a ? 'agora' : '') + '">' + nomes[f] + '</span>'; }).join('') + '</div><p class="small">Gravidade das provas: ' + Math.round(inv.gravidade * 100) + '% · defesa contratada: ' + inv.defesa + '. As ações de defesa aparecem no Gabinete.</p>' : '') +
+        '<p class="small muted">' + (p.provas || []).length + ' ato(s) fora da lei deixaram rastro: ' + (p.provas || []).slice(-4).map(function (x) { return x.tipo + (x.valor ? ' (' + x.valor + ' mil)' : '') + ' em ' + U.data(x.t); }).join(', ') + '. Quem recebeu dinheiro pode delatar se for investigado.</p></section>';
+    }
+    // falas
+    var falas = (G.falas || []).slice(0, 8);
+    h += '<div class="grid g2"><section class="card"><h3>O que estão dizendo</h3>' + (falas.length ? falas.map(function (f) { return '<div class="small"><b>' + esc(f.nome) + '</b> <span class="muted">(' + esc(f.partido) + ', ' + U.data(f.t) + ')</span>: “' + esc(f.fala) + '”' + (f.ia ? ' <span class="pill">IA</span>' : '') + '</div>'; }).join('') : '<p class="empty">Quando você apresentar projetos ou se envolver em polêmicas, os políticos vão comentar aqui.</p>') + '</section>';
+    var prom = (p.promessas || []).slice(-8).reverse();
+    h += '<section class="card"><h3>Compromissos</h3>' + (prom.length ? prom.map(function (x) { var n = x.npc ? U.byId(c.politicos, x.npc) : null; return '<div class="dever ' + (x.estado === 'quebrada' ? 'pend' : x.estado === 'cumprida' ? 'ok' : '') + '"><b>' + x.estado + '</b><span class="small">' + esc(x.txt) + (n ? ' — com ' + esc(n.nome) : x.lobby ? ' — com um lobista' : '') + '</span></div>'; }).join('') : '<p class="empty">Nenhum acordo ainda. Promessas quebradas viram retaliação.</p>') + '</section></div>';
+    // políticos
+    var todos = c.politicos.slice().sort(function (a, b) { return b.influencia - a.influencia; });
+    var lista = UI.verTodos ? todos : todos.slice(0, 20);
+    h += '<section class="card"><div class="row between"><h3>Quem decide os votos</h3><span class="small muted">Líderes orientam bancadas; coordenadores de frentes movem votos de vários partidos.</span></div><div class="scroll-x"><table class="t"><tr><th>Político</th><th>Cargo</th><th>Votos</th><th>Relação</th><th>Última lembrança</th><th></th></tr>' +
+      lista.map(function (n) {
+        var pa = U.byId(c.partidos, n.partido), f = n.faccao ? U.byId(c.faccoes, n.faccao) : null;
+        var tags = (n.rancor > 40 ? ' <span class="pill bad">rancor</span>' : '') + (n.deve > 0 ? ' <span class="pill good">te deve ' + n.deve + '</span>' : '') + (n.investigado ? ' <span class="pill warn">investigado</span>' : '') + (n.ganancia > 0.75 && n.rel > 20 ? ' <span class="pill">fisiológico</span>' : '');
+        return '<tr><td><b>' + esc(n.nome) + '</b> ' + chipPartido(pa) + tags + '</td><td class="small">' + esc(n.cargo) + (f && !n.liderFaccao ? '<br><span class="muted">' + esc(f.nome) + '</span>' : '') + '</td><td class="n">' + n.influencia + '</td><td>' + relPill(n.rel) + '</td><td class="small muted">' + (n.memoria[0] ? esc(n.memoria[0].txt) : '—') + '</td>' +
+          '<td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="conversa" data-v="' + n.id + '">Conversar</button><button class="btn sm primary" data-a="negociar" data-v="' + n.id + '">Negociar</button></div></td></tr>';
+      }).join('') + '</table></div>' + (todos.length > 20 ? '<button class="btn sm ghost" data-a="verTodos">' + (UI.verTodos ? 'Mostrar só os 20 mais influentes' : 'Ver todos os ' + todos.length + ' políticos') + '</button>' : '') + '</section>';
+    // facções
+    h += '<section class="card"><h3>Bancadas e facções</h3><div class="grid g2">' + (c.faccoes || []).map(function (f) {
+      var tam = U.sum(f.partidos, function (pid) { return PG.bast.membros(c, f, pid); }), lid = U.byId(c.politicos, f.lider);
+      var membro = (p.faccoes || []).indexOf(f.id) >= 0;
+      return '<div class="stack" style="border:1px solid var(--line);border-radius:10px;padding:12px"><div class="row between"><b>' + esc(f.nome) + '</b><span class="row">' + (membro ? '<span class="pill accent">você integra</span>' : '') + relPill(f.rel) + '</span></div><span class="small muted">' + esc(f.desc || '') + '</span>' +
+        '<span class="small">' + tam + ' parlamentares · ' + (f.estilo === 'fisiologica' ? 'vota por cargos e emendas' : 'vota por convicção') + (lid ? ' · coordena: ' + esc(lid.nome) : '') + '</span>' +
+        '<div class="row" style="gap:4px">' + f.gosta.map(function (x) { return PG.eco.POL[x] ? '<span class="pill good">' + esc(PG.eco.POL[x].nome) + '</span>' : ''; }).join('') + f.odeia.map(function (x) { return PG.eco.POL[x] ? '<span class="pill bad">' + esc(PG.eco.POL[x].nome) + '</span>' : ''; }).join('') + '</div>' +
+        (lid ? '<div class="row"><button class="btn sm primary" data-a="negociar" data-v="' + lid.id + '">Negociar com a bancada</button></div>' : '') + '</div>';
+    }).join('') + '</div></section>';
+    return h;
+  }
+
+  // ================= Imprensa =================
+  function abaImprensa(G) {
+    var p = G.jogador, sel = UI.impPais || p.pais, esc0 = UI.impEscopo || 'todos';
+    var opcoesP = PG.mundo.todos(G).map(function (x) { return '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + x.def.bandeira + ' ' + esc(x.def.nome) + '</option>'; }).join('');
+    var h = '<div class="row between"><h2>Imprensa</h2><div class="row"><select id="imp-pais" aria-label="País"><option value="intl"' + (sel === 'intl' ? ' selected' : '') + '>🌐 Imprensa internacional</option>' + opcoesP + '</select></div></div>';
+    h += '<div class="row">' + [['todos', 'Todas as capas'], ['nacional', 'Nacionais'], ['regional', 'Estaduais e regionais'], ['mim', 'Sobre você'], ['agencia', 'Linha do tempo']].map(function (x) { return '<button class="btn sm' + (esc0 === x[0] ? ' primary' : '') + '" data-a="impEscopo" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (esc0 === 'agencia') {
+      var lista = G.noticias.filter(function (n) { return sel === 'intl' ? true : n.pais === sel; }).slice(0, 120);
+      return h + '<section class="card"><div class="news">' + lista.map(function (n) { return '<div class="news-item' + (n.tipo === 'jogador' ? ' jogador' : '') + '"><span class="d">' + U.data(n.t) + '</span><span><span class="tag">' + esc(n.tipo) + '</span>' + esc(n.txt) + '</span></div>'; }).join('') + '</div></section>';
+    }
+    var itens = (G.jornal || []).filter(function (x) {
+      if (esc0 === 'mim') return x.jogador;
+      if (sel === 'intl') return x.escopo === 'internacional';
+      if (x.pais !== sel) return false;
+      if (esc0 === 'nacional') return x.escopo === 'nacional';
+      if (esc0 === 'regional') return x.escopo === 'regional';
+      return true;
+    });
+    if (!itens.length) return h + '<section class="card"><p class="empty">' + (esc0 === 'mim' ? 'Você ainda não saiu em nenhum jornal. Desconhecidos não viram notícia: cresça na sua região primeiro.' : 'Nenhuma reportagem neste filtro ainda.') + '</p></section>';
+    var porJornal = {};
+    itens.forEach(function (x) { var k = x.jornal + '|' + (x.regiao || ''); (porJornal[k] = porJornal[k] || []).push(x); });
+    var ks = Object.keys(porJornal).sort(function (a, b) { return porJornal[b][0].t - porJornal[a][0].t || porJornal[b].length - porJornal[a].length; }).slice(0, 24);
+    h += '<div class="grid g2">' + ks.map(function (k) {
+      var xs = porJornal[k], j = xs[0];
+      var linha = j.lean < -0.3 ? 'centro-esquerda/esquerda' : j.lean > 0.3 ? 'centro-direita/direita' : 'centro';
+      return '<article class="card jornal"><div class="row between"><span class="masthead">' + esc(j.jornal) + '</span><span class="tiny muted">' + (j.escopo === 'regional' ? esc(j.regiao || 'regional') : j.escopo) + ' · ' + linha + '</span></div>' +
+        xs.slice(0, 3).map(function (x, i) { return '<div class="materia' + (i === 0 ? ' principal' : '') + '"><span class="tiny muted">' + U.data(x.t) + (x.ia ? ' · texto por IA' : '') + '</span><b>' + esc(x.manchete) + '</b><span class="small muted">' + esc(x.linha) + '</span>' + (x.jogador ? '<span class="pill ' + (x.tom > 0.3 ? 'good' : x.tom < -0.3 ? 'bad' : '') + '">' + (x.tom > 0.3 ? 'favorável a você' : x.tom < -0.3 ? 'desfavorável a você' : 'neutra') + '</span>' : '') + '</div>'; }).join('') + '</article>';
+    }).join('') + '</div>';
+    return h;
+  }
+
+  // ================= modais novos =================
+  function modalNegociar(G, m) {
+    var p = G.jogador, c = G.paises[p.pais], n = U.byId(c.politicos, m.npc), corpo = '';
+    var abertos = c.projetos.filter(function (b) { return b.estado === 'tramitando'; });
+    if (!m.bill && m.bill !== '') {
+      corpo = '<p class="small">Sobre qual votação?</p>' + abertos.map(function (b) {
+        var al = PG.leg.alinhamento(PG.leg.polDe(b).pos, n.pos, b.revogar);
+        return '<button class="opcao" data-a="negBill" data-v="' + b.id + '"><span class="tt"><span>' + esc(PG.leg.nomeProjeto(b)) + '</span><span class="pill ' + (al > 0.2 ? 'good' : al < -0.2 ? 'bad' : '') + '">' + esc(n.nome.split(' ')[0]) + ' é ' + (al > 0.2 ? 'a favor' : al < -0.2 ? 'contra' : 'indiferente') + '</span></span><span class="small muted">Votação em ' + U.data(b.proxVotacao) + '</span></button>';
+      }).join('') + '<button class="opcao" data-a="negBill" data-v=""><span class="tt">Apoio político geral (sem votação específica)</span><span class="small muted">Constrói relação e deixa favores a cobrar.</span></button>';
+    } else {
+      var bill = m.bill ? U.byId(c.projetos, m.bill) : null;
+      var ofs = PG.bast.ofertasDisponiveis(G, p, bill);
+      corpo = (bill ? '<p class="small">Votação: <b>' + esc(PG.leg.nomeProjeto(bill)) + '</b>. ' + '<button class="btn sm' + (m.sentido !== 'contra' ? ' primary' : '') + '" data-a="negSentido" data-v="favor">Quero o voto a favor</button> <button class="btn sm' + (m.sentido === 'contra' ? ' primary' : '') + '" data-a="negSentido" data-v="contra">Quero o voto contra</button></p>' : '<p class="small">Apoio político geral.</p>') +
+        '<p class="small muted">Marque o que você oferece. Cada tentativa gasta 1 ponto de agenda.</p>' +
+        ofs.map(function (k) { var o = PG.bast.OFERTAS[k]; var on = m.ofertas.indexOf(k) >= 0; return '<button class="opcao" data-a="negOferta" data-v="' + k + '" aria-pressed="' + on + '" style="' + (on ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)' : '') + '"><span class="tt"><span>' + (on ? '☑ ' : '☐ ') + esc(o.nome) + '</span>' + (o.ilegal ? '<span class="pill bad">ilegal</span>' : '') + '</span><span class="small muted">' + esc(o.desc) + '</span></button>'; }).join('') +
+        (m.resultado ? '<div class="card flat" style="border-color:' + (m.ok ? 'var(--good)' : 'var(--warn)') + '"><b>' + esc(m.resultado) + '</b>' + (m.contra ? '<button class="btn sm" data-a="negOferta" data-v="' + m.contra + '">Adicionar: ' + esc(PG.bast.OFERTAS[m.contra].nome) + '</button>' : '') + '</div>' : '');
+    }
+    var f = n.faccao ? U.byId(c.faccoes, n.faccao) : null;
+    return modalBase('Negociar com ' + n.nome, esc(n.cargo) + ' · ' + esc(PG.bast.sigla(c, n.partido)) + (f ? ' · ' + esc(f.nome) : '') + ' · move ~' + n.influencia + ' votos · relação ' + Math.round(n.rel), corpo,
+      m.bill != null && !m.ok ? '<button class="btn primary" data-a="negEnviar"' + (!m.ofertas.length || p.pa < 1 ? ' disabled' : '') + '>Fazer a proposta (1 pt)</button>' : '');
+  }
+
+  function modalConversa(G, m) {
+    var p = G.jogador, c = G.paises[p.pais], n = U.byId(c.politicos, m.npc);
+    var corpo = '<div class="chat">' + (m.hist.length ? m.hist.map(function (x) { return '<div class="msg ' + (x.de === 'jogador' ? 'eu' : 'ele') + '"><span class="tiny muted">' + (x.de === 'jogador' ? esc(p.nome) : esc(n.nome)) + '</span>' + esc(x.txt) + '</div>'; }).join('') : '<p class="small muted">Diga o que quer. Ele(a) lembra do que você já fez. Você só pode oferecer o que o seu cargo permite; acordos fechados aqui valem no plenário.</p>') +
+      (m.aguardando ? '<div class="msg ele"><span class="tiny muted">' + esc(n.nome) + '</span>pensando…</div>' : '') + '</div>';
+    if (!PG.ia.pronto()) corpo += '<div class="card flat"><p class="small">A conversa livre precisa de IA. ' + (PG.ia.paginaDisponivel() ? 'Ative o "Claude desta página".' : 'Configure um provedor com sua chave.') + '</p><div class="row"><button class="btn sm primary" data-a="ia">Configurar IA</button><button class="btn sm" data-a="negociar" data-v="' + n.id + '">Negociar por propostas</button></div></div>';
+    else corpo += '<textarea id="chat-msg" rows="3" placeholder="Ex.: Preciso do seu voto na reforma. O que você precisa para a sua base?"></textarea>';
+    return modalBase('Conversa com ' + n.nome, esc(n.cargo) + ' · ' + esc(PG.bast.sigla(c, n.partido)) + ' · relação ' + Math.round(n.rel) + (m.cobrou ? '' : ' · a primeira mensagem gasta 1 pt de agenda'), corpo,
+      PG.ia.pronto() ? '<button class="btn primary" data-a="chatEnviar"' + (m.aguardando ? ' disabled' : '') + '>Enviar</button>' : '');
+  }
+
+  function modalLei(G, m) {
+    var p = G.jogador;
+    if (m.pol) {
+      var pol = m.pol, an = pol.analise;
+      return modalBase('Projeto pronto: ' + pol.nome, an ? 'Analisado pela IA' : 'Analisado pelo motor do jogo', '<p>' + esc(pol.desc || '') + '</p>' + (an && an.parecer ? '<div class="card flat"><b class="small">Parecer da consultoria legislativa</b><p class="small">' + esc(an.parecer) + '</p>' + (an.risco > 0.4 ? '<span class="pill warn">risco de inconstitucionalidade ' + Math.round(an.risco * 100) + '%</span>' : '') + '</div>' : '') +
+        '<div class="row">' + efeitosChips(pol.ef) + (pol.pec ? '<span class="pill warn">exige emenda constitucional</span>' : '') + (pol.iniciativa === 'executivo' ? '<span class="pill warn">iniciativa do Executivo</span>' : '') + '</div>' + eixos(pol.pos) +
+        '<p class="small muted">' + esc(pol.exemplo) + '. Opinião pública estimada: ' + U.fmt(PG.eco.apoioPublico(pol, false), 0) + '% a favor.</p>',
+        m.acao ? '<button class="btn primary" data-a="leiApresentar">Apresentar agora (' + U.byId(PG.acoes.LISTA, m.acao).pa + ' pt)</button>' : '<span class="small muted">Sua lei foi salva. Com um cargo que permita propor, ela aparece na lista de projetos.</span>');
+    }
+    var areas = Object.keys(PG.AREAS).map(function (k) { return '<option value="' + k + '">' + esc(PG.AREAS[k]) + '</option>'; }).join('');
+    var instr = Object.keys(PG.leisCustom.INSTR).map(function (k) { return '<option value="' + k + '">' + esc(PG.leisCustom.INSTR[k].nome) + '</option>'; }).join('');
+    var grupos = function (nome) { return '<div class="row" style="gap:6px">' + PG.GRUPOS.map(function (g) { return '<label class="chk"><input type="checkbox" id="' + nome + '-' + g.id + '"> ' + esc(g.nome) + '</label>'; }).join('') + '</div>'; };
+    var corpo = '<label class="f">Nome da lei<input type="text" id="lei-titulo" maxlength="90" placeholder="Ex.: Lei do Passe Livre Estudantil Nacional"></label>' +
+      '<label class="f">O que ela faz <small>Escreva como um projeto de lei: o que muda, para quem, como é paga. ' + (PG.ia.pronto() ? 'A IA vai analisar o texto.' : 'Sem IA, o jogo usa só os campos abaixo.') + '</small><textarea id="lei-texto" rows="4" placeholder="Art. 1º Fica instituída..."></textarea></label>' +
+      '<div class="grid g3"><label class="f">Área<select id="lei-area">' + areas + '</select></label><label class="f">Instrumento<select id="lei-instr">' + instr + '</select></label><label class="f">Intensidade<select id="lei-int"><option value="1">Pequena</option><option value="2" selected>Média</option><option value="3">Grande</option></select></label></div>' +
+      '<label class="f">Custo fiscal (% do PIB por ano; negativo = arrecada)<input type="number" id="lei-custo" step="0.1" min="-3" max="4" value="0"></label>' +
+      '<div class="f"><b class="small">Quem ganha</b>' + grupos('ganha') + '</div><div class="f"><b class="small">Quem perde</b>' + grupos('perde') + '</div>' +
+      '<label class="chk"><input type="checkbox" id="lei-pec"> Mexe na Constituição</label>' + (m.analisando ? '<p class="small">Consultoria legislativa analisando…</p>' : '');
+    return modalBase('Redigir lei própria', 'Uma lei nova, que não está no catálogo', corpo, '<button class="btn primary" data-a="leiAnalisar"' + (m.analisando ? ' disabled' : '') + '>Analisar e salvar</button>');
+  }
+
+  function modalIA(G) {
+    var cfg = PG.ia.cfg, P = PG.ia.PROV, pv = P[cfg.provedor];
+    var corpo = '<label class="chk"><input type="checkbox" id="ia-ativo"' + (cfg.ativo ? ' checked' : '') + '> Usar IA no jogo (jornais, conversas com políticos, análise de leis e leis novas dos governos)</label>' +
+      '<div class="opcao-lista">' + Object.keys(P).map(function (k) {
+        var dis = k === 'pagina' && !PG.ia.paginaDisponivel();
+        return '<button class="opcao" data-a="iaProv" data-v="' + k + '"' + (dis ? ' disabled' : '') + ' style="' + (cfg.provedor === k ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)' : '') + '"><span class="tt"><span>' + esc(P[k].nome) + '</span>' + (k === 'pagina' ? '<span class="pill">' + (dis ? 'só no claude.ai' : 'sem chave') + '</span>' : '') + '</span></button>';
+      }).join('') + '</div>';
+    if (cfg.provedor !== 'pagina') corpo += (pv.semChave && cfg.provedor !== 'custom' ? '' : '<label class="f">Chave de API <small>Fica salva só neste navegador e é enviada apenas ao provedor escolhido.</small><input type="text" id="ia-chave" autocomplete="off" placeholder="' + esc(pv.dica || '') + '" value="' + esc(cfg.chaves[cfg.provedor] || '') + '"></label>') +
+      '<label class="f">Modelo<input type="text" id="ia-modelo" placeholder="' + esc(pv.modelo || '') + '" value="' + esc(cfg.modelos[cfg.provedor] || '') + '"></label>' +
+      (cfg.provedor === 'custom' ? '<label class="f">Endereço da API<input type="text" id="ia-base" placeholder="http://localhost:1234/v1" value="' + esc(cfg.bases.custom || '') + '"></label>' : '') +
+      (cfg.provedor === 'anthropic' && location.protocol === 'file:' ? '<p class="small down">Para o Claude pela sua chave, abra o jogo por um servidor (npm start na raiz do repositório), não direto do arquivo.</p>' : '');
+    corpo += '<label class="chk"><input type="checkbox" id="ia-leis"' + (cfg.leisNPC ? ' checked' : '') + '> Governos NPC podem criar leis novas com a IA</label><p class="small muted">Cada uso consome créditos do provedor escolhido. No "Claude desta página", consome o uso da sua conta Claude e pede permissão na primeira vez.</p>' + (m2 ? '<p class="small">' + esc(m2) + '</p>' : '');
+    return modalBase('Inteligência artificial', 'Estado: ' + esc(PG.ia.rotulo()), corpo, '<button class="btn" data-a="iaTestar">Testar</button><button class="btn primary" data-a="iaSalvar">Salvar</button>');
+  }
+  var m2 = '';
+  function modalBase(titulo, sub, corpo, rodape) {
+    return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(titulo) + '"><div class="modal-h"><div class="stack" style="gap:2px"><h3>' + esc(titulo) + '</h3><span class="small muted">' + sub + '</span></div><button class="btn sm ghost" data-a="fechar">Fechar</button></div><div class="modal-b">' + corpo + '</div>' + (rodape ? '<div class="modal-f">' + rodape + '</div>' : '') + '</div></div>';
+  }
+  function lerIA() {
+    var cfg = PG.ia.cfg, g = function (id) { return document.getElementById(id); };
+    if (g('ia-ativo')) cfg.ativo = g('ia-ativo').checked;
+    if (g('ia-leis')) cfg.leisNPC = g('ia-leis').checked;
+    if (g('ia-chave')) cfg.chaves[cfg.provedor] = g('ia-chave').value.trim();
+    if (g('ia-modelo')) cfg.modelos[cfg.provedor] = g('ia-modelo').value.trim();
+    if (g('ia-base')) cfg.bases.custom = g('ia-base').value.trim();
+    PG.ia.salvar();
+  }
+  function acaoProporDisponivel(G) {
+    var ids = PG.acoes.disponiveis(G).map(function (a) { return a.id; });
+    return ['propor_gov', 'propor_area', 'propor'].filter(function (x) { return ids.indexOf(x) >= 0; })[0] || null;
+  }
+
+  function cliqueExtra(a, el, v, G) {
+    var p = G && G.jogador, m = UI.modal;
+    switch (a) {
+      case 'recado': { var r = PG.bast.responderRecado(G, el.dataset.id, v); PG.jogo.salvar(G); toast(r.erro || r.msg, !!r.erro); render(); return true; }
+      case 'negociar': UI.modal = { tipo: 'neg', npc: v, bill: UI.negBill != null ? UI.negBill : undefined, sentido: 'favor', ofertas: [] }; UI.negBill = null; render(); return true;
+      case 'negBill': m.bill = v; m.resultado = null; render(); return true;
+      case 'negSentido': m.sentido = v; m.resultado = null; render(); return true;
+      case 'negOferta': { var i = m.ofertas.indexOf(v); if (i >= 0) m.ofertas.splice(i, 1); else m.ofertas.push(v); m.resultado = null; m.contra = null; render(); return true; }
+      case 'negEnviar': {
+        if (p.pa < 1) { toast('Sem agenda este mês.', true); return true; }
+        p.pa -= 1;
+        var res = PG.bast.negociar(G, m.npc, m.bill || null, m.ofertas, m.sentido);
+        m.resultado = res.erro || res.msg; m.ok = !!res.ok; m.contra = res.contra || null;
+        PG.jogo.salvar(G); render(); return true; }
+      case 'negociarBill': UI.negBill = v; UI.modal = { tipo: 'escolherNpc', bill: v }; render(); return true;
+      case 'conversa': UI.modal = { tipo: 'conversa', npc: v, hist: [], cobrou: false }; render(); return true;
+      case 'chatEnviar': {
+        var ta = document.getElementById('chat-msg'), txt = ta ? ta.value.trim() : '';
+        if (!txt) return true;
+        if (!m.cobrou) { if (p.pa < 1) { toast('Sem agenda este mês para essa reunião.', true); return true; } p.pa -= 1; m.cobrou = true; }
+        var hist = m.hist.slice(); m.hist.push({ de: 'jogador', txt: txt }); m.aguardando = true; ta.value = ''; render();
+        PG.bast.conversar(G, m.npc, hist, txt).then(function (r) {
+          m.aguardando = false; m.hist.push({ de: 'npc', txt: r.fala });
+          if (r.acordo) toast('Acordo fechado' + (r.bill ? ' sobre "' + r.bill + '"' : '') + '.');
+          if (r.denuncia) toast('Ele(a) foi à imprensa denunciar a conversa.', true);
+          PG.jogo.salvar(G); if (UI.modal === m) render();
+        }, function (e) { m.aguardando = false; m.hist.push({ de: 'npc', txt: '(Sem resposta: ' + (e && e.message || 'erro na IA') + ')' }); if (UI.modal === m) render(); });
+        return true; }
+      case 'redigir': UI.modal = { tipo: 'lei', acao: acaoProporDisponivel(G) }; render(); return true;
+      case 'leiAnalisar': {
+        var g = function (id) { return document.getElementById(id); };
+        var f = { titulo: g('lei-titulo').value.trim(), texto: g('lei-texto').value.trim(), area: g('lei-area').value, instrumento: g('lei-instr').value, intensidade: +g('lei-int').value, custo: +g('lei-custo').value || 0, constitucional: g('lei-pec').checked,
+          ganha: PG.GRUPOS.filter(function (x) { return g('ganha-' + x.id).checked; }).map(function (x) { return x.id; }), perde: PG.GRUPOS.filter(function (x) { return g('perde-' + x.id).checked; }).map(function (x) { return x.id; }) };
+        if (!f.titulo) { toast('Dê um nome à lei.', true); return true; }
+        f.executivo = false;
+        m.analisando = true; render();
+        PG.leisCustom.criar(G, f, p.nome).then(function (pol) { m.analisando = false; m.pol = pol; PG.jogo.salvar(G); if (UI.modal === m) render(); });
+        return true; }
+      case 'leiApresentar': executar(m.acao, { pol: m.pol.id, revogar: false }); return true;
+      case 'ia': m2 = ''; UI.modal = { tipo: 'ia' }; render(); return true;
+      case 'iaProv': lerIA(); PG.ia.cfg.provedor = v; PG.ia.salvar(); render(); return true;
+      case 'iaSalvar': lerIA(); UI.modal = null; toast('IA: ' + PG.ia.rotulo()); render(); return true;
+      case 'iaTestar': lerIA(); m2 = 'Testando…'; render(); PG.ia.testar().then(function () { m2 = 'Funcionou.'; render(); }, function (e) { m2 = 'Falhou: ' + (e && e.message || e); render(); }); return true;
+      case 'impEscopo': UI.impEscopo = v; render(); return true;
+      case 'verTodos': UI.verTodos = !UI.verTodos; render(); return true;
+    }
+    return false;
   }
 
   // ================= ações do usuário =================
@@ -577,6 +804,7 @@ PG.ui = (function () {
     var el = e.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, v = el.dataset.v, G = PG.G;
     if (a === 'fechar-fundo') { if (e.target === el) { UI.modal = null; render(); } return; }
+    if (cliqueExtra(a, el, v, G)) return;
     switch (a) {
       case 'nj': NJ[el.dataset.k] = v; lerForm();
         if (el.dataset.k === 'pais') { var d = PG.PAISES.filter(function (x) { return x.id === v; })[0]; NJ.partido = d.partidos[0].id; NJ.ideo = d.partidos[0].ideo; NJ.base = d.bases[0]; if (NJ.inicio !== 'nenhum') NJ.inicio = d.cargos.filter(function (c) { return c.tipo === 'leg_local'; })[0].id; }
@@ -624,6 +852,7 @@ PG.ui = (function () {
   }
   function onChange(e) {
     if (e.target.id === 'eco-pais') { UI.ecoPais = e.target.value; render(); }
+    if (e.target.id === 'imp-pais') { UI.impPais = e.target.value; render(); }
   }
   var buscaTimer;
   function onInput(e) {
@@ -633,15 +862,27 @@ PG.ui = (function () {
     }
   }
 
-  function render() { if (!PG.G) telaInicio(); else telaJogo(); }
+  function render() {
+    var vals = {}, foco = document.activeElement && document.activeElement.id, sel = null;
+    if (raiz) raiz.querySelectorAll('input[id], textarea[id], select[id]').forEach(function (el) { vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+    if (foco && document.activeElement.setSelectionRange && document.activeElement.selectionStart != null) sel = document.activeElement.selectionStart;
+    if (!PG.G) telaInicio(); else telaJogo();
+    if (!PG.G) return;
+    for (var id in vals) { var el = document.getElementById(id); if (!el || id === 'eco-pais' || id === 'imp-pais' || id === 'pol-busca') continue; if (el.type === 'checkbox') el.checked = vals[id]; else if (vals[id] !== '' || el.tagName !== 'SELECT') el.value = vals[id]; }
+    if (foco) { var f = document.getElementById(foco); if (f) { f.focus(); if (sel != null && f.setSelectionRange) try { f.setSelectionRange(sel, sel); } catch (e) { /* ok */ } } }
+  }
 
   function iniciar(el) {
     raiz = el;
+    PG.ia.aoMudar(function () { var b = document.querySelector('[data-a="ia"]'); if (b && PG.G) b.textContent = PG.ia.pronto() ? (PG.ia.ocupada() ? 'trabalhando… ' : '') + PG.ia.PROV[PG.ia.cfg.provedor].nome : 'desligada · ligar'; });
     try { var t = localStorage.getItem('pg_tema'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) { /* ok */ }
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && UI.modal) { UI.modal = null; render(); } });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && UI.modal) { UI.modal = null; render(); }
+      if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'chat-msg') { e.preventDefault(); cliqueExtra('chatEnviar', e.target, '', PG.G); }
+    });
     render();
   }
 

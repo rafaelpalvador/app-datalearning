@@ -89,25 +89,13 @@ PG.acoes = (function () {
         if (err) return { erro: err };
         var b = PG.leg.criar(G, c, arg.pol, arg.revogar, { tipo: 'jogador', nome: p.nome, partido: p.partido });
         K().registro(G, p, 'Você apresentou o projeto "' + PG.leg.nomeProjeto(b) + '".');
+        PG.bast.repercussao(G, p.nome + ' apresenta projeto: "' + PG.leg.nomeProjeto(b) + '".', { pol: arg.pol, revogar: arg.revogar, detalhe: PG.eco.POL[arg.pol].desc });
         p.fama += 2; K().limites(p);
         return 'Projeto ' + b.numero + ' protocolado. Opinião pública: ' + U.fmt(b.apoioPublico, 0) + '% a favor. Votação em plenário em ' + U.dataLonga(b.proxVotacao) + '.';
       } },
-    { id: 'negociar', grupo: 'Mandato legislativo', nome: 'Negociar votos com uma bancada', pa: 1, arg: 'negociacao', desc: 'Conversa com líderes para mudar a orientação de um partido num projeto. Partidos do centro pragmático cobram contrapartidas.',
+    { id: 'bastidores', grupo: 'Mandato legislativo', nome: 'Negociar votos nos bastidores', pa: 0, desc: 'Abre a lista de líderes, coordenadores de bancadas e articuladores com quem negociar.',
       quem: function (G, p) { return T(p, ['leg_nac', 'leg_sup', 'pres_casa', 'chefe_gov', 'chefe_ambos', 'ministro']); },
-      exec: function (G, p, arg) {
-        var c = pais(G), b = U.byId(c.projetos, arg.bill), pa = U.byId(c.partidos, arg.partido);
-        if (!b || b.estado !== 'tramitando') return { erro: 'Projeto não está em tramitação.' };
-        var sentido = arg.sentido === 'contra' ? -1 : 1;
-        var forca = 0.25 + p.prest / 300 + (K().ehChefeGoverno(p, c) ? 0.25 : 0);
-        var custo = '';
-        if (pa.ideo === 'centrao') {
-          if (K().ehChefeGoverno(p, c)) { c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.03; custo = ' Em troca, o governo liberou emendas e cargos de segundo escalão.'; forca += 0.25; }
-          else if (p.fundos >= 30) { p.fundos -= 30; custo = ' A bancada cobrou apoio às suas emendas.'; }
-        }
-        b.apoios[pa.id] = U.clamp((b.apoios[pa.id] || 0) + forca * sentido, -2, 2);
-        var pr = PG.leg.apoioPartido(G, c, pa, b);
-        return 'Bancada do ' + pa.sigla + ': ' + U.fmt(pr * 100, 0) + '% tendem a votar a favor agora.' + custo;
-      } },
+      exec: function (G, p) { if (PG.ui) { PG.ui.UI.aba = 'bastidores'; } return 'Escolha com quem negociar.'; } },
     { id: 'relatoria', grupo: 'Mandato legislativo', nome: 'Pedir a relatoria de um projeto', pa: 1, arg: 'projeto', desc: 'O relator escreve o parecer e negocia o texto com todas as bancadas.',
       quem: function (G, p) { return T(p, ['leg_nac', 'leg_sup']) && !K().licenciado(p, G); },
       exec: function (G, p, billId) {
@@ -221,6 +209,7 @@ PG.acoes = (function () {
         if (al < -0.15 && U.chance(0.8)) { p.prest -= 1; K().limites(p); return 'O(a) ' + c.def.chefeGov.toLowerCase() + ' não deu aval: a proposta contraria a linha do governo.'; }
         var b = PG.leg.criar(G, c, arg.pol, arg.revogar, { tipo: 'jogador', governo: true, nome: p.nome, partido: p.partido });
         K().registro(G, p, 'Seu ministério enviou "' + PG.leg.nomeProjeto(b) + '" ao Parlamento.');
+        PG.bast.repercussao(G, 'Ministério de ' + PG.AREAS[area] + ', chefiado por ' + p.nome + ', envia projeto: "' + PG.leg.nomeProjeto(b) + '".', { pol: arg.pol, revogar: arg.revogar, detalhe: PG.eco.POL[arg.pol].desc });
         return 'Projeto do governo enviado. Opinião pública: ' + U.fmt(b.apoioPublico, 0) + '% a favor.';
       } },
     { id: 'programa', grupo: 'Ministério', nome: 'Lançar programa da pasta', pa: 1, desc: 'Ação administrativa dentro da lei existente: aparece, rende votos, custa um pouco ao Tesouro.',
@@ -244,6 +233,7 @@ PG.acoes = (function () {
         var c = pais(G), err = PG.leg.validar(G, c, arg.pol, arg.revogar, { executivo: true }); if (err) return { erro: err };
         var b = PG.leg.criar(G, c, arg.pol, arg.revogar, { tipo: 'jogador', governo: true, nome: p.nome, partido: p.partido });
         K().registro(G, p, 'Governo envia "' + PG.leg.nomeProjeto(b) + '".');
+        PG.bast.repercussao(G, 'Governo de ' + p.nome + ' envia ao Parlamento: "' + PG.leg.nomeProjeto(b) + '".', { pol: arg.pol, revogar: arg.revogar, peso: 0, detalhe: PG.eco.POL[arg.pol].desc });
         return 'Projeto ' + b.numero + ' enviado. Opinião pública: ' + U.fmt(b.apoioPublico, 0) + '% a favor. ' + (b.pec ? 'Exige emenda constitucional (quórum qualificado).' : '');
       } },
     { id: 'mp', grupo: 'Chefia do governo', nome: 'Editar medida provisória / decreto', pa: 2, arg: 'politica_decreto', desc: 'No Brasil: medida provisória vale na hora e caduca em 120 dias se o Congresso não aprovar. EUA: ordem executiva. Argentina: DNU. Só para o que a lei permite fazer por ato do Executivo.',
@@ -255,6 +245,7 @@ PG.acoes = (function () {
           if (pol.pec && pol.pec.indexOf(c.id) >= 0) return { erro: 'Medida provisória não pode tratar de matéria constitucional.' };
           var b = PG.leg.criar(G, c, arg.pol, arg.revogar, { tipo: 'jogador', governo: true, nome: p.nome, partido: p.partido }, { mp: true });
           K().registro(G, p, 'Você editou medida provisória: "' + PG.leg.nomeProjeto(b) + '".');
+          PG.bast.repercussao(G, p.nome + ' edita medida provisória: "' + PG.leg.nomeProjeto(b) + '", em vigor imediatamente.', { pol: arg.pol, revogar: arg.revogar });
           return 'Medida provisória em vigor. O Congresso tem 120 dias para aprovar.';
         }
         if (!pol.decreto) return { erro: 'Isso exige lei aprovada pelo Congresso; não pode ser feito por ' + c.def.leg.decreto + '.' };
@@ -366,6 +357,16 @@ PG.acoes = (function () {
     { id: 'ue_cimeira', grupo: 'Conselho Europeu', nome: 'Costurar acordo numa cimeira', pa: 1, arg: 'projeto_ue', desc: 'O presidente do Conselho Europeu media entre os 27 chefes de governo.',
       quem: function (G, p) { return K().tem(p, 'pres_conselho') || K().tem(p, 'pres_comissao'); },
       exec: function (G, p, id) { var b = U.byId(G.ue.projetos, id); if (!b) return { erro: 'Indisponível.' }; PG.mundo.membrosUE(G).forEach(function (m) { b.apoios['pais_' + m.id] = (b.apoios['pais_' + m.id] || 0) + 0.5; }); p.prest += 2; K().limites(p); return 'Os chefes de governo sinalizam apoio.'; } },
+
+    // ===== Defesa jurídica =====
+    { id: 'def_advogados', grupo: 'Defesa jurídica', nome: 'Contratar criminalistas', pa: 1, custo: 0, desc: 'Escritório de defesa de primeira linha (120 mil). Reduz a chance de condenação.',
+      quem: function (G, p) { return !!p.investigacao; }, exec: function (G, p) { var r = PG.bast.defesa(G, 'advogados'); return r.erro ? r : r.msg; } },
+    { id: 'def_publico', grupo: 'Defesa jurídica', nome: 'Negar tudo em público', pa: 1, desc: 'Falar em perseguição política. Funciona melhor com reputação alta.',
+      quem: function (G, p) { return !!p.investigacao; }, exec: function (G, p) { return PG.bast.defesa(G, 'publico').msg; } },
+    { id: 'def_interferir', grupo: 'Defesa jurídica', nome: 'Trocar o comando da polícia e da procuradoria', pa: 2, desc: 'Esfria a investigação, mas é vista como interferência e pode abrir processo de impeachment.',
+      quem: function (G, p) { return !!p.investigacao && K().ehChefeGoverno(p, pais(G)); }, exec: function (G, p) { var r = PG.bast.defesa(G, 'interferir'); return r.erro ? r : r.msg; } },
+    { id: 'def_delatar', grupo: 'Defesa jurídica', nome: 'Fazer delação premiada', pa: 2, desc: 'Confessar e entregar quem participou. Evita a prisão, mas encerra a carreira e cria inimigos.',
+      quem: function (G, p) { return !!p.investigacao && p.investigacao.fase !== 'imprensa'; }, exec: function (G, p) { return PG.bast.defesa(G, 'delatar').msg; } },
 
     // ===== Organizações internacionais =====
     { id: 'onu_resolucao', grupo: 'ONU', nome: 'Levar crise ao Conselho de Segurança', pa: 2, desc: 'Resolução precisa de 9 votos e nenhum veto dos 5 permanentes.',

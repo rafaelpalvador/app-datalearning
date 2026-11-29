@@ -6,6 +6,7 @@ PG.jogo = (function () {
     var seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
     var G = PG.mundo.criar(seed);
     PG.carreira.novoJogador(G, opts);
+    PG.bast.iniciar(G, G.paises[opts.pais]);
     PG.mundo.noticia(G, opts.pais, 'Janeiro de 2027. ' + (G.paises[opts.pais].cenario || '') + ' Começa a carreira de ' + opts.nome + '.', 'jogador');
     return G;
   }
@@ -17,6 +18,9 @@ PG.jogo = (function () {
     PG.mundo.mes(G);
     G.t++;
     PG.carreira.mes(G);
+    PG.bast.mes(G);
+    var c = G.paises[p.pais];
+    if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c)) PG.leisCustom.leiDoGoverno(G, c);
     var resumo = { t: G.t, pop: p.pop - antes.pop, prest: p.prest - antes.prest, fama: p.fama - antes.fama, mudouCargo: antes.cargos !== PG.carreira.tituloAtual(p) };
     G.ultimoResumo = resumo;
     return resumo;
@@ -28,12 +32,12 @@ PG.jogo = (function () {
   function carregar() {
     try {
       var s = localStorage.getItem(CHAVE); if (!s) return null;
-      var G = JSON.parse(s); PG.G = G; PG.mundo.anexarTodos(G); return G;
+      var G = JSON.parse(s); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); return G;
     } catch (e) { return null; }
   }
   function apagar() { try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ } }
   function exportar(G) { return btoa(unescape(encodeURIComponent(JSON.stringify(G)))); }
-  function importar(txt) { var G = JSON.parse(decodeURIComponent(escape(atob(txt.trim())))); PG.G = G; PG.mundo.anexarTodos(G); return G; }
+  function importar(txt) { var G = JSON.parse(decodeURIComponent(escape(atob(txt.trim())))); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); return G; }
 
   return { novo: novo, avancar: avancar, salvar: salvar, carregar: carregar, apagar: apagar, exportar: exportar, importar: importar };
 })();

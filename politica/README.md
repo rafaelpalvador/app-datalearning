@@ -4,6 +4,17 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **Como jogar:** abra `index.html` no navegador (funciona direto do arquivo, offline, exceto as fontes). Para gerar um HTML único: `node scripts/empacotar.cjs mandato.html`.
 
+## Novidades da v0.2
+
+- **Bastidores:** cerca de 30 a 60 políticos com nome por país (líderes de bancada, presidentes das casas, articulador do governo, coordenadores de frentes), cada um com ganância, lealdade, ambição, memória do que você fez, favores e rancor.
+- **Bancadas e facções reais:** Frente Parlamentar da Agropecuária, Evangélica, da Segurança Pública, Centrão, sindical e ambientalista (Brasil); Freedom Caucus, Progressive Caucus, New Democrats, Blue Dogs e Problem Solvers (EUA); ERG, One Nation e Socialist Campaign Group (Reino Unido); CSU, Mittelstand, Seeheimer Kreis (Alemanha); kirchnerismo e deputados dos governadores (Argentina), entre outras. Elas votam pela própria pauta, mesmo contra o partido.
+- **Negociação:** cargos, emendas, voto em projeto alheio, palanque, desidratar o texto, dinheiro por fora ou ameaça. Quem aceita move votos de verdade; quem tem pouca lealdade pode trair na hora H.
+- **Corrupção e retaliação:** caixa dois de lobistas, mesada, loteamento de cargos deixam rastro. Promessas quebradas viram vazamentos, obstrução e representação no Conselho de Ética. Investigação em fases (reportagem, inquérito com nome de operação, denúncia, julgamento com foro privilegiado), delação de quem recebeu de você, e defesas (advogados, negar em público, trocar o comando da polícia, delação premiada).
+- **Recados:** pedidos de cargo, ofertas do governo, lobistas, convites de bancadas, chantagens e cobranças chegam ao gabinete.
+- **Imprensa real:** jornais nacionais, estaduais e regionais de cada país e imprensa internacional, com linha editorial. Desconhecido só sai no jornal da sua região; figura nacional, nos nacionais; chefe de governo, na imprensa internacional.
+- **Leis próprias:** você escreve a lei (texto, instrumento, intensidade, custo, quem ganha e quem perde) e ela entra no jogo como qualquer outra.
+- **IA:** jornais reescrevem manchetes com sua linha editorial, políticos conversam em texto livre e fecham acordos que valem no plenário, a consultoria legislativa analisa suas leis, e governos NPC criam leis novas. No claude.ai usa o "Claude desta página" (sem chave); fora dele, Claude (SDK oficial), Gemini, ChatGPT, OpenRouter, Groq, Ollama ou outra API, com a chave do jogador. Sem IA, tudo continua funcionando pelo motor procedural.
+
 ## O que já existe (v0.1)
 
 **10 países jogáveis com Parlamento completo**, composição de bancadas de 2025 e sistema real:

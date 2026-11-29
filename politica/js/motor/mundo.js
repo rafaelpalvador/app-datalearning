@@ -59,7 +59,7 @@ PG.mundo = (function () {
       G.orgs[o.id] = { titular: U.nome(origem.def.lang), pais: origem.id, ate: U.rint(4, o.mandato), jogador: false, candidatos: [] };
     });
     G.orgs.onu.ate = 0; // novo Secretário-Geral toma posse em 1º de janeiro de 2027
-    for (var k in G.paises) figurasIniciais(G, G.paises[k]);
+    for (var k in G.paises) { figurasIniciais(G, G.paises[k]); PG.bast.iniciar(G, G.paises[k]); }
     // aquece a economia para criar histórico
     for (var i = 0; i < 6; i++) PG.eco.mes(G);
     return G;
@@ -143,9 +143,12 @@ PG.mundo = (function () {
   }
   function cadeirasCoal(c) { return U.sum(c.gov.coal.map(function (id) { return U.byId(c.partidos, id); }).filter(Boolean), function (p) { return p.cad; }); }
 
-  function noticia(G, paisId, txt, tipo) {
-    G.noticias.unshift({ t: G.t, pais: paisId, txt: txt, tipo: tipo || 'geral' });
+  function noticia(G, paisId, txt, tipo, opts) {
+    var n = { t: G.t, pais: paisId, txt: txt, tipo: tipo || 'geral' };
+    if (opts) { if (opts.peso) n.peso = opts.peso; if (opts.valencia != null) n.valencia = opts.valencia; }
+    G.noticias.unshift(n);
     if (G.noticias.length > 400) G.noticias.length = 400;
+    if (PG.imprensa && !(opts && opts.semImprensa)) PG.imprensa.deNoticia(G, n);
   }
 
   // Reação da sociedade a uma nova lei

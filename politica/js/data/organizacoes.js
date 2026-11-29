@@ -66,14 +66,6 @@ PG.CARTAS = [
       { txt: 'Recusar e defender a fiscalização', ef: { grupos: { agro: -10, verdes: 12 }, rep: 3, prest: 1 } },
       { txt: 'Negociar uma agenda de crédito rural sem mexer no ambiental', ef: { grupos: { agro: 5 }, prest: 2, pa: -1 } }
     ] },
-  { id: 'empreiteira', titulo: 'Doação "por fora"', prob: 0.035,
-    cond: function (G, p) { return !!(p.mandato || p.funcao); },
-    texto: 'O diretor de uma grande construtora oferece uma doação não declarada à sua campanha em troca de "boa vontade" em uma licitação. Esquemas assim foram o centro da Operação Lava Jato (2014–2021).',
-    opcoes: [
-      { txt: 'Aceitar (caixa dois)', ef: { fundos: 400, risco: 0.35, rep: -12 } },
-      { txt: 'Recusar', ef: { rep: 4 } },
-      { txt: 'Recusar e denunciar ao Ministério Público', ef: { rep: 10, fama: 6, partido: -6, prest: 2 } }
-    ] },
   { id: 'greve', titulo: 'Greve nacional', prob: 0.03,
     cond: function (G, p) { return !!p.mandato || !!p.funcao; },
     texto: 'Centrais sindicais convocam greve geral contra a política econômica. Rodovias bloqueadas e transporte parado nas capitais.',
