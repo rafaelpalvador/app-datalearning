@@ -1,0 +1,50 @@
+# Mandato — simulador de carreira política
+
+Jogo de navegador, sem instalação e sem dependências. Você começa como vereador ou deputado e disputa cada eleição até a chefia do governo, a Comissão Europeia ou a Secretaria-Geral da ONU.
+
+**Como jogar:** abra `index.html` no navegador (funciona direto do arquivo, offline, exceto as fontes). Para gerar um HTML único: `node scripts/empacotar.cjs mandato.html`.
+
+## O que já existe (v0.1)
+
+**10 países jogáveis com Parlamento completo**, composição de bancadas de 2025 e sistema real:
+
+| País | Sistema | Particularidades modeladas |
+|---|---|---|
+| Brasil | Presidencialismo | PEC (3/5), medida provisória (120 dias), sanção tácita, iniciativa privativa, janela partidária, perda de mandato por faltas, impeachment (342/54), emendas parlamentares, presidencialismo de coalizão |
+| Portugal | Semipresidencialismo | Veto do PR superável por maioria absoluta, dissolução, "não é não" ao Chega, governos minoritários |
+| Estados Unidos | Presidencialismo | Filibuster (60 votos), reconciliação orçamentária, veto 2/3, ordens executivas, primárias, Colégio Eleitoral, shutdown |
+| França | Semipresidencialismo | Artigo 49.3 com moção de censura, coabitação, Senado eleito indiretamente, PM nomeado pelo Presidente |
+| Alemanha | Parlamentarismo | Cláusula de barreira de 5%, Brandmauer (AfD), moção de censura construtiva, Bundesrat |
+| Espanha | Parlamentarismo | Senado revisor, D'Hondt com 3% |
+| Itália | Parlamentarismo | Bicameralismo perfeito, Presidente eleito pelo Parlamento |
+| Reino Unido | Parlamentarismo | Voto distrital, Lords que só atrasam, Speaker neutro, ministros precisam ser MPs |
+| Argentina | Presidencialismo | Ballotage (45% ou 40% + 10), DNU, renovação parcial do Congresso |
+| México | Presidencialismo | Sexenio sem reeleição |
+
+**15 países em segundo plano** (China, Rússia, Índia, Japão, Canadá, Coreia do Sul, Turquia, Arábia Saudita, África do Sul, Polônia, Países Baixos, Ucrânia, Chile, Colômbia, Austrália) com economia, eleições, regimes autoritários e governos que reagem.
+
+**Carreira:** cargos locais, regionais e nacionais de cada país, ministérios por pasta, presidências de casas legislativas, chefia de governo e de Estado, cargos da UE (eurodeputado, comissário, presidências da Comissão, do Conselho e do Parlamento Europeu) e de 6 organizações internacionais (ONU, OTAN, FMI, Banco Mundial, OMC, OMS), com requisitos e convenções reais (por exemplo: ninguém de um membro permanente do Conselho de Segurança vira Secretário-Geral da ONU; o FMI vai a um europeu).
+
+**Cada cargo só faz o que a função permite:** 65 ações. Vereador fiscaliza e propõe projeto local; deputado propõe, negocia, relata, obstrui e vota; ministro só propõe na sua pasta e cai se votar contra o governo; presidente da casa pauta ou engaveta; chefe de governo envia orçamento (obrigatório), monta coalizão e edita decretos onde a lei permite; eurodeputado não propõe lei, pede à Comissão.
+
+**Leis:** 49 políticas públicas nacionais, 12 europeias e 10 projetos locais, cada uma com exemplo real (Bolsa Família, Plano Real, NHS, New Deal, reforma trabalhista de 2017, Lei Veil, Inflation Reduction Act, AI Act...), posição ideológica, efeito econômico e reação de 11 grupos sociais.
+
+**Economia:** crescimento, inflação, desemprego, juros, dívida, déficit, Gini, confiança do mercado e aprovação. Bancos centrais seguem a regra de Taylor (BCE único para a zona do euro), lei de Okun, curva de Phillips, crises de dívida, choques globais (petróleo, pandemia, crise financeira, guerra comercial, commodities, IA).
+
+**Mundo vivo:** eleições acontecem em todos os países no calendário real, governos caem por moção de censura, partidos trocam de líder, políticos NPC sobem e caem em escândalos, o Parlamento Europeu e o Conselho votam legislação, organizações trocam de titular.
+
+**Enciclopédia:** 15 ideologias (do comunismo ao libertarianismo, com fascismo e anarquismo só como conceito) e 40 conceitos (presidencialismo de coalizão, D'Hondt, filibuster, codecisão, regra de Taylor...).
+
+## Testes
+
+`node scripts/simular.cjs <país> <meses> <semente>` roda o motor sem interface com um jogador automático e imprime o estado do mundo.
+
+## Ideias para as próximas versões (para podar e priorizar)
+
+- Gabinete do chefe de governo: escolher cada ministro e lidar com crises ministeriais
+- Tribunais: indicar ministros do STF / Suprema Corte, ADIs propostas pelo jogador
+- Referendos e plebiscitos (Brexit, Portugal 2007)
+- Mapa interativo e relações diplomáticas mais ricas (cúpulas do G20, BRICS, Mercosul)
+- Campanha mais detalhada: debates com escolhas, pesquisas semanais, alianças e vice
+- Mais países jogáveis (Índia, Japão, Canadá, Chile, Colômbia) e mais cargos (vice-presidente, líder de bancada, governador eleito por Assembleia)
+- Eventos históricos opcionais (cenários começando em 1985, 1994, 2008)

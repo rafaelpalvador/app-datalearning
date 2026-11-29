@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mandato</title>
+<meta name="description" content="Simulador de carreira política: de vereador a presidente, com Parlamentos reais, União Europeia e organizações internacionais.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app"></div>
+<!-- motor -->
+<script src="js/motor/util.js"></script>
+<script src="js/data/ideologias.js"></script>
+<script src="js/data/politicas.js"></script>
+<script src="js/data/paises.js"></script>
+<script src="js/data/organizacoes.js"></script>
+<script src="js/motor/economia.js"></script>
+<script src="js/motor/legislativo.js"></script>
+<script src="js/motor/mundo.js"></script>
+<script src="js/motor/eleicoes.js"></script>
+<script src="js/motor/carreira.js"></script>
+<script src="js/motor/acoes.js"></script>
+<script src="js/motor/jogo.js"></script>
+<!-- interface -->
+<script src="js/ui.js"></script>
+<script>PG.ui.iniciar(document.getElementById('app'));</script>
+</body>
+</html>
