@@ -439,6 +439,9 @@ PG.bast = (function () {
     if (vota) opcoes.push('convite_faccao');
     if ((p.provas || []).length) opcoes.push('chantagem');
     if (p.mandato || p.funcao) opcoes.push('lobby');
+    // recados variados do dia a dia (montados com nomes, lugares e projetos do jogo)
+    var variados = recadosVariados(G, p, c);
+    if (variados.length && (!opcoes.length || U.chance(0.6))) { novoRecado(G, U.pick(variados)); return; }
     if (!opcoes.length) return;
     var tipo = U.pick(opcoes);
     var art = c.politicos.filter(function (n) { return n.articulador; })[0];
@@ -474,13 +477,54 @@ PG.bast = (function () {
     }
   }
 
-  function responderRecado(G, id, acao) {
+  function recadosVariados(G, p, c) {
+    var L = [], base = p.mandato && p.mandato.base || p.base;
+    var aberto = c.projetos.filter(function (b) { return b.estado === 'tramitando'; });
+    var npcs = (c.politicos || []).filter(function (n) { return n.nome !== p.nome; });
+    var gov = npcs.filter(function (n) { return n.papel === 'governador'; });
+    var J = PG.imprensa.jornaisPais(c.id), jornal = U.pick((J.nacional || []).concat(PG.imprensa.regionais(c.id, base)));
+    var prefeito = U.nome(c.def.lang), valor = U.rint(2, 30);
+    L.push({ remetente: 'Prefeito(a) ' + prefeito, tipo: 'v', titulo: 'Prefeito(a) pede socorro', texto: prefeito + ', prefeito(a) de uma cidade de ' + base + ', diz que o posto de saúde vai fechar se não chegarem R$ ' + valor + ' milhões até o fim do ano e pede sua intervenção junto ao governo.',
+      opcoes: [{ txt: 'Ir pessoalmente ao ministério', acao: 'ef', ef: { pop: 3, grupos: { pobres: 3, apos: 2 }, pa: -1, noticia: { txt: p.nome + ' leva ao ministério o pedido de socorro de cidade de ' + base + '.', valencia: 0.6 } } }, { txt: 'Prometer ajudar depois', acao: 'ef', ef: { pop: -1 } }, { txt: 'Dizer que não é sua atribuição', acao: 'ef', ef: { pop: -3, grupos: { pobres: -3 } } }] });
+    if (jornal) L.push({ remetente: 'Repórter do ' + jornal.nome, tipo: 'v', titulo: 'Pedido de entrevista', texto: 'Uma repórter do ' + jornal.nome + ' (' + (jornal.lean < -0.3 ? 'linha de esquerda' : jornal.lean > 0.3 ? 'linha de direita' : 'linha de centro') + ') quer uma entrevista exclusiva sobre ' + (aberto.length ? '"' + PG.leg.nomeProjeto(U.pick(aberto)) + '"' : 'seus planos para a próxima eleição') + '.',
+      opcoes: [{ txt: 'Dar a entrevista', acao: 'entrevista', jornal: jornal.nome }, { txt: 'Mandar só uma nota', acao: 'ef', ef: { fama: 1 } }, { txt: 'Recusar', acao: 'ef', ef: { fama: -1, rep: -1 } }] });
+    L.push({ remetente: 'Central sindical', tipo: 'v', titulo: 'Convite para ato de trabalhadores', texto: 'As centrais sindicais fazem ato em ' + base + ' contra ' + U.pick(['a terceirização irrestrita', 'o corte no seguro-desemprego', 'a demissão em massa numa montadora', 'a precarização de entregadores de aplicativo']) + ' e querem você no palanque.',
+      opcoes: [{ txt: 'Discursar no ato', acao: 'ef', ef: { grupos: { trab: 6, serv: 3, empr: -4 }, fama: 2, pa: -1 } }, { txt: 'Mandar uma nota de apoio', acao: 'ef', ef: { grupos: { trab: 2 } } }, { txt: 'Recusar', acao: 'ef', ef: { grupos: { trab: -4, empr: 2 } } }] });
+    L.push({ remetente: 'Federação das indústrias', tipo: 'v', titulo: 'Jantar com empresários', texto: 'A federação das indústrias oferece um jantar fechado com 40 empresários de ' + base + ' para "ouvir suas propostas". Muitos costumam doar a campanhas.',
+      opcoes: [{ txt: 'Ir e defender redução de impostos', acao: 'ef', ef: { grupos: { empr: 6, merc: 3, trab: -2 }, fundos: 60, pa: -1 } }, { txt: 'Ir e cobrar investimento e empregos', acao: 'ef', ef: { grupos: { empr: 1, trab: 2 }, fundos: 20, prest: 1, pa: -1 } }, { txt: 'Recusar o convite', acao: 'ef', ef: { grupos: { empr: -3 } } }] });
+    L.push({ remetente: 'Liderança religiosa', tipo: 'v', titulo: 'Convite para culto com 5 mil fiéis', texto: 'Um bispo com grande rebanho em ' + base + ' convida você para falar num culto e pede seu compromisso contra ' + U.pick(['a legalização do aborto', 'a descriminalização das drogas', 'a educação sexual nas escolas']) + '.',
+      opcoes: [{ txt: 'Ir e assumir o compromisso', acao: 'ef', ef: { grupos: { relig: 8, jovens: -4 }, fama: 2, pa: -1 } }, { txt: 'Ir, mas sem compromisso', acao: 'ef', ef: { grupos: { relig: 2 }, pa: -1 } }, { txt: 'Recusar', acao: 'ef', ef: { grupos: { relig: -5, jovens: 2 } } }] });
+    if (npcs.length) { var col = U.pick(npcs.filter(function (n) { return n.partido !== p.partido; }).concat(npcs)); var oque = U.pick(['uma CPI sobre contratos de obras de saneamento', 'uma PEC que amplia as emendas parlamentares', 'um requerimento de urgência para ' + (aberto.length ? '"' + PG.leg.nomeProjeto(U.pick(aberto)) + '"' : 'um projeto de segurança')]);
+      L.push({ de: col.id, remetente: col.nome, tipo: 'v', titulo: 'Pedido de assinatura', texto: col.nome + ' (' + sigla(c, col.partido) + ') pede sua assinatura em ' + oque + '. Diz que retribui quando você precisar.',
+        opcoes: [{ txt: 'Assinar', acao: 'ef', ef: (function () { var e = { npc: {} }; e.npc[col.id] = 10; e.partido = col.partido === p.partido ? 2 : -3; return e; })() }, { txt: 'Não assinar', acao: 'ef', ef: (function () { var e = { npc: {} }; e.npc[col.id] = -6; return e; })() }] }); }
+    if (gov.length) { var gv = U.pick(gov); L.push({ de: gv.id, remetente: gv.nome, tipo: 'v', titulo: gv.nome + ' quer você por perto', texto: gv.nome + ', ' + gv.cargo.toLowerCase() + ', convida você para a inauguração de ' + U.pick(['um hospital regional', 'uma linha de metrô', 'uma escola técnica', 'uma rodovia duplicada']) + ' e quer posar ao seu lado.',
+      opcoes: [{ txt: 'Ir e aparecer na foto', acao: 'ef', ef: (function () { var e = { npc: {}, fama: 2, pa: -1 }; e.npc[gv.id] = 10; if (gv.partido !== p.partido) e.partido = -3; return e; })() }, { txt: 'Mandar um assessor', acao: 'ef', ef: (function () { var e = { npc: {} }; e.npc[gv.id] = -3; return e; })() }] }); }
+    L.push({ remetente: 'Embaixada estrangeira', tipo: 'v', titulo: 'Convite para missão oficial', texto: 'A embaixada de ' + U.pick(['Alemanha', 'China', 'Estados Unidos', 'Japão', 'França', 'Índia', 'Coreia do Sul']) + ' convida você para uma missão de cinco dias sobre ' + U.pick(['transição energética', 'inteligência artificial', 'agronegócio', 'segurança pública', 'semicondutores']) + '.',
+      opcoes: [{ txt: 'Viajar', acao: 'ef', ef: { prest: 2, fama: 1, pa: -2, grupos: { empr: 2 } } }, { txt: 'Recusar por causa da agenda', acao: 'ef', ef: {} }] });
+    L.push({ remetente: 'Movimento estudantil', tipo: 'v', titulo: 'Debate na universidade', texto: 'Estudantes da principal universidade de ' + base + ' convidam você para um debate aberto, com transmissão ao vivo. A plateia costuma ser dura.',
+      opcoes: [{ txt: 'Aceitar o debate', acao: 'ef', ef: { grupos: { jovens: U.rint(-4, 8) }, fama: 3, pa: -1 } }, { txt: 'Recusar', acao: 'ef', ef: { grupos: { jovens: -3 } } }] });
+    L.push({ remetente: 'Seu chefe de gabinete', tipo: 'v', titulo: 'Pesquisa interna', texto: 'Uma pesquisa encomendada pelo partido mostra você com ' + Math.round(p.pop) + '% de aprovação entre quem te conhece, mas ' + Math.round(100 - p.fama) + '% do eleitorado ainda não sabe quem você é. A assessoria sugere uma estratégia.',
+      opcoes: [{ txt: 'Investir em vídeos curtos nas redes (40 mil)', acao: 'ef', ef: { fundos: -40, fama: 5, grupos: { jovens: 2 } } }, { txt: 'Rodar o interior em caravana', acao: 'ef', ef: { pop: 3, fama: 2, pa: -2, grupos: { agro: 2, pobres: 2 } } }, { txt: 'Manter a estratégia atual', acao: 'ef', ef: {} }] });
+    L.push({ remetente: 'Associação de aposentados', tipo: 'v', titulo: 'Aposentados querem audiência', texto: 'Um grupo de aposentados de ' + base + ' denuncia atraso no pagamento de benefícios e descontos indevidos e quer uma audiência pública.',
+      opcoes: [{ txt: 'Convocar audiência pública', acao: 'ef', ef: { grupos: { apos: 6 }, fama: 2, pa: -1, noticia: { txt: p.nome + ' convoca audiência sobre descontos indevidos em aposentadorias.', valencia: 0.8 } } }, { txt: 'Encaminhar ao órgão responsável', acao: 'ef', ef: { grupos: { apos: 1 } } }] });
+    if (p.rep < 60 || (p.provas || []).length) L.push({ remetente: 'Assessor de imprensa', tipo: 'v', titulo: 'Alerta: jornalista fazendo perguntas', texto: 'Um repórter do ' + (jornal ? jornal.nome : 'maior jornal do país') + ' está ligando para ex-funcionários do seu gabinete. Ninguém sabe ainda o que ele procura.',
+      opcoes: [{ txt: 'Publicar todos os gastos do gabinete', acao: 'ef', ef: { rep: 5, fama: 1 } }, { txt: 'Contratar advogado preventivamente (60 mil)', acao: 'ef', ef: { fundos: -60 } }, { txt: 'Ignorar', acao: 'ef', ef: { risco: 0.03 } }] });
+    var rival = U.pick(npcs.filter(function (n) { return n.partido === p.partido && n.liderBancada !== true; }));
+    if (rival) L.push({ de: rival.id, remetente: rival.nome, tipo: 'v', titulo: 'Disputa dentro do partido', texto: rival.nome + ', do seu próprio partido, anda dizendo que você "não representa a bancada" e articula para ficar com ' + U.pick(['a próxima vaga de relatoria', 'a cabeça de chapa na sua região', 'o tempo de TV do partido']) + '.',
+      opcoes: [{ txt: 'Chamar para conversar e dividir espaço', acao: 'ef', ef: (function () { var e = { npc: {}, partido: 3 }; e.npc[rival.id] = 12; return e; })() }, { txt: 'Enfrentar na reunião da bancada', acao: 'ef', ef: (function () { var e = { npc: {}, prest: 2, partido: -3 }; e.npc[rival.id] = -15; return e; })() }, { txt: 'Ignorar', acao: 'ef', ef: { partido: -1 } }] });
+    return L;
+  }
+
+  function responderRecado(G, id, acao, idx) {
     var p = G.jogador, c = G.paises[p.pais], r = U.byId(G.recados || [], id);
     if (!r || r.resolvido) return { erro: 'Recado indisponível.' };
+    r._i = idx != null ? +idx : r.opcoes.map(function (o) { return o.acao; }).indexOf(acao);
     r.resolvido = true;
     var n = r.de ? U.byId(c.politicos, r.de) : null, msg = '';
     switch (acao) {
       case 'ok': msg = 'Anotado.'; r.resolvido = false; r.expira = G.t; break;
+      case 'ef': { var op = r.opcoes[r._i] || r.opcoes[0]; var res = PG.mestre.aplicar(G, op && op.ef, r.titulo); K().registro(G, p, r.titulo + ': ' + (op ? op.txt : '') + '.'); msg = (op ? op.txt : 'Feito') + (res ? ' → ' + res : ''); break; }
+      case 'entrevista': r.resolvido = true; msg = 'entrevista:' + (r.opcoes.filter(function (o) { return o.acao === 'entrevista'; })[0] || {}).jornal; break;
       case 'nada': msg = 'Sem compromisso.'; if (n) n.rel -= 1; break;
       case 'recusar': if (n) { n.rel -= 8; lembrar(G, n, 'Você recusou um pedido', -8); } msg = 'Você recusou.'; break;
       case 'cargo': c.cargosDistribuidos = (c.cargosDistribuidos || 0) + 1; if (n) { n.rel += 15; n.deve += 1; lembrar(G, n, 'Você nomeou o indicado dele', 15); } c.aprovExtra = (c.aprovExtra || 0) - 0.3; msg = 'Indicação publicada no Diário Oficial. Ele fica devendo um favor.'; break;
@@ -606,6 +650,6 @@ PG.bast = (function () {
     relacoesIniciais(G, c);
   }
 
-  return { relacoesIniciais: relacoesIniciais, lembrar: lembrar, iniciar: iniciar, esperado: esperado, probFaccao: probFaccao, OFERTAS: OFERTAS, ofertasDisponiveis: ofertasDisponiveis, negociar: negociar, aposVoto: aposVoto, mes: mes,
+  return { novoRecado: novoRecado, relacoesIniciais: relacoesIniciais, lembrar: lembrar, iniciar: iniciar, esperado: esperado, probFaccao: probFaccao, OFERTAS: OFERTAS, ofertasDisponiveis: ofertasDisponiveis, negociar: negociar, aposVoto: aposVoto, mes: mes,
     responderRecado: responderRecado, defesa: defesa, conversar: conversar, repercussao: repercussao, membros: membros, abrirInvestigacao: abrirInvestigacao, atualizaAposEleicao: atualizaAposEleicao, sigla: sigla, contextoPais: contextoPais, temPoder: temPoder };
 })();

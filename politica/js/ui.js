@@ -217,6 +217,7 @@ PG.ui = (function () {
       h += '<section class="card alert"><span class="eyebrow">Decisão</span><h2>' + esc(k.titulo) + '</h2><p>' + esc(k.texto) + '</p><div class="opcao-lista">' +
         k.opcoes.map(function (o, i) { return '<button class="opcao" data-a="carta" data-v="' + i + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
     }
+    h += painelMestre(G);
     if (p.ultimoResultado && G.t - p.ultimoResultado.t <= 1) {
       var r = p.ultimoResultado;
       h += '<section class="card" style="border-color:' + (r.ganhou ? 'var(--good)' : 'var(--bad)') + '"><span class="eyebrow">Resultado da eleição</span><h2>' + (r.ganhou ? 'Eleito(a): ' : 'Derrota: ') + esc(r.cargo) + '</h2><p class="muted">' + esc(r.detalhe || '') + '</p></section>';
@@ -487,6 +488,8 @@ PG.ui = (function () {
     if (m.tipo === 'resumo') return resumoHTML(G, m);
     if (m.tipo === 'neg') return modalNegociar(G, m);
     if (m.tipo === 'orc') return modalOrc(G, m);
+    if (m.tipo === 'entrevista') return modalEntrevista(G, m);
+    if (m.tipo === 'discurso') return modalDiscurso(G, m);
     if (m.tipo === 'ministerio') return modalMinisterio(G, m);
     if (m.tipo === 'perfil') return modalPerfil(G, m);
     if (m.tipo === 'conversa') return modalConversa(G, m);
@@ -587,7 +590,7 @@ PG.ui = (function () {
     var rec = (G.recados || []).filter(function (r) { return !r.resolvido; });
     h += '<div class="row between"><h2>Bastidores</h2><span class="small muted">' + (PG.ia.pronto() ? 'Conversas com IA ativas: ' + esc(PG.ia.rotulo()) : 'IA desligada: negociação por propostas. Ligue a IA para conversar livremente.') + ' <button class="btn sm" data-a="ia">Configurar IA</button></span></div>';
     h += '<section class="card' + (rec.length ? ' alert' : '') + '"><h3>Recados no gabinete</h3>' + (rec.length ? rec.map(function (r) {
-      return '<div class="stack" style="padding:10px 0;border-bottom:1px solid var(--line)"><b>' + esc(r.titulo) + '</b><span class="small">' + esc(r.texto) + '</span><div class="row">' + r.opcoes.map(function (o) { return '<button class="btn sm' + (/Recusar|recusar/.test(o.txt) ? '' : ' primary') + '" data-a="recado" data-id="' + r.id + '" data-v="' + o.acao + '">' + esc(o.txt) + '</button>'; }).join('') + '</div></div>';
+      return '<div class="stack" style="padding:10px 0;border-bottom:1px solid var(--line)">' + (r.remetente ? '<span class="eyebrow">De: ' + esc(r.remetente) + (r.ia ? ' · IA' : '') + '</span>' : '') + '<b>' + esc(r.titulo) + '</b><span class="small">' + esc(r.texto) + '</span><div class="row">' + r.opcoes.map(function (o, i) { return '<button class="btn sm' + (/Recusar|recusar|Ignorar|Não /.test(o.txt) ? '' : ' primary') + '" data-a="recado" data-id="' + r.id + '" data-v="' + o.acao + '" data-i="' + i + '">' + esc(o.txt) + '</button>'; }).join('') + '</div></div>';
     }).join('') : '<p class="empty">Ninguém pediu nada este mês. Com mais poder, mais gente bate à sua porta.</p>') + '</section>';
     // investigação
     var inv = p.investigacao;
@@ -743,7 +746,9 @@ PG.ui = (function () {
   function cliqueExtra(a, el, v, G) {
     var p = G && G.jogador, m = UI.modal;
     switch (a) {
-      case 'recado': { var r = PG.bast.responderRecado(G, el.dataset.id, v); PG.jogo.salvar(G); toast(r.erro || r.msg, !!r.erro); render(); return true; }
+      case 'recado': { var r = PG.bast.responderRecado(G, el.dataset.id, v, el.dataset.i); PG.jogo.salvar(G);
+        if (r.msg && r.msg.indexOf('entrevista:') === 0) { var jn = r.msg.slice(11), cc = G.paises[G.jogador.pais], JJ = PG.imprensa.jornaisPais(cc.id), lst = (JJ.nacional || []).concat(PG.imprensa.regionais(cc.id, G.jogador.base)).concat(PG.JORNAIS.intl.slice(0, 3)); var ix = lst.map(function (x) { return x.nome; }).indexOf(jn); UI.modal = { tipo: 'entrevista', etapa: 'escolher' }; if (ix >= 0 && PG.ia.usa('mestre')) { render(); cliqueMestre('entJornal', el, String(ix), G); return true; } if (!PG.ia.usa('mestre')) { UI.modal = null; PG.mestre.aplicar(G, { fama: 3, pop: U.rint(-3, 4) }, 'Entrevista'); toast('Entrevista dada. Com a IA ligada, você responde as perguntas de verdade.'); } render(); return true; }
+        toast(r.erro || r.msg, !!r.erro); render(); return true; }
       case 'negociar': UI.modal = { tipo: 'neg', npc: v, bill: UI.negBill != null ? UI.negBill : undefined, sentido: 'favor', ofertas: [] }; UI.negBill = null; render(); return true;
       case 'negBill': m.bill = v; m.resultado = null; render(); return true;
       case 'negSentido': m.sentido = v; m.resultado = null; render(); return true;
@@ -876,7 +881,7 @@ PG.ui = (function () {
       if (cfg.provedor === 'anthropic' && location.protocol === 'file:') h += '<p class="small down">Aberto direto do arquivo, o Claude pela chave não carrega. Use o APK, o link do claude.ai ou "npm start".</p>';
     }
     var u = cfg.usos || {};
-    h += '<div class="stack"><b class="small">O que a IA faz</b>' + [['conversa', 'Conversas livres com políticos (Bastidores)'], ['jornais', 'Jornais reescrevem manchetes com a linha editorial de cada um'], ['repercussao', 'Repercussão: falas de políticos, reação de grupos e desdobramentos'], ['leis', 'Análise das leis que você escreve'], ['leisNPC', 'Governos criam leis novas fora do catálogo']].map(function (x) {
+    h += '<div class="stack"><b class="small">O que a IA faz</b>' + [['mestre', 'Mestre do jogo: acontecimentos e recados novos todo mês, ação livre, entrevistas e discursos'], ['conversa', 'Conversas livres com políticos (Bastidores)'], ['jornais', 'Jornais reescrevem manchetes com a linha editorial de cada um'], ['repercussao', 'Repercussão: falas de políticos, reação de grupos e desdobramentos'], ['leis', 'Análise das leis que você escreve'], ['leisNPC', 'Governos criam leis novas fora do catálogo']].map(function (x) {
       return '<label class="chk"><input type="checkbox" id="ia-uso-' + x[0] + '"' + (u[x[0]] !== false ? ' checked' : '') + '> ' + x[1] + '</label>';
     }).join('') + '</div>';
     h += '<label class="f">Limite de chamadas por mês do jogo <small>Controla o gasto. 0 = sem limite.</small><input type="number" id="ia-limite" min="0" max="200" value="' + (cfg.limiteMes || 0) + '"></label>';
@@ -935,7 +940,7 @@ PG.ui = (function () {
     if (g('ia-base')) cfg.bases.custom = g('ia-base').value.trim();
     if (g('ia-limite')) cfg.limiteMes = Math.max(0, +g('ia-limite').value || 0);
     cfg.usos = cfg.usos || {};
-    ['conversa', 'jornais', 'repercussao', 'leis', 'leisNPC'].forEach(function (k) { var el = g('ia-uso-' + k); if (el) cfg.usos[k] = el.checked; });
+    ['mestre', 'conversa', 'jornais', 'repercussao', 'leis', 'leisNPC'].forEach(function (k) { var el = g('ia-uso-' + k); if (el) cfg.usos[k] = el.checked; });
     cfg.leisNPC = cfg.usos.leisNPC !== false;
     PG.ia.salvar();
   }
@@ -950,6 +955,90 @@ PG.ui = (function () {
       case 'perfil': UI.modal = { tipo: 'perfil', npc: v }; render(); return true;
       case 'minArea': m.area = v; render(); return true;
       case 'minNomear': executar('ministerio', { area: m.area, npc: v }); return true;
+    }
+    return false;
+  }
+
+  // ================= Mestre do jogo (IA) =================
+  function painelMestre(G) {
+    var p = G.jogador, h = '', ia = PG.ia.usa('mestre');
+    var acs = (G.acontecimentos || []).filter(function (a) { return !a.resolvido; });
+    if (G.mestreCarregando === G.t) h += '<section class="card"><span class="eyebrow">Acontecimentos do mês</span><p class="small">A IA está preparando o que vai acontecer com você este mês…</p></section>';
+    acs.forEach(function (a) {
+      var res = UI.livreRes && UI.livreRes.ac === a.id ? UI.livreRes : null;
+      h += '<section class="card alert"><span class="eyebrow">Acontecimento · ' + U.data(a.t) + (a.ia ? ' · criado pela IA' : '') + '</span><h2>' + esc(a.titulo) + '</h2><p>' + esc(a.texto) + '</p><div class="opcao-lista">' +
+        a.opcoes.map(function (o, i) { return '<button class="opcao" data-a="acEscolher" data-id="' + a.id + '" data-v="' + i + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div>' +
+        '<div class="stack"><label class="f">Ou responda do seu jeito<textarea id="ac-livre-' + a.id + '" rows="2" placeholder="Escreva o que você faz ou diz"></textarea></label><div class="row"><button class="btn sm primary" data-a="acLivre" data-id="' + a.id + '"' + (UI.mestreOcupado ? ' disabled' : '') + '>' + (UI.mestreOcupado === a.id ? 'Pensando…' : 'Responder') + '</button></div></div></section>';
+    });
+    var ult = UI.livreRes && !UI.livreRes.ac ? UI.livreRes : null;
+    h += '<section class="card"><div class="row between"><h3>Agir</h3><span class="small muted">' + (ia ? 'A IA narra o resultado dentro do que o seu cargo permite.' : 'Precisa de IA ligada (aba Ajustes).') + '</span></div>' +
+      (ia ? '<label class="f">O que você quer fazer este mês? <small>Ex.: "Chamar o líder do PL para um café e oferecer apoio na reforma em troca da relatoria do projeto de saneamento."</small><textarea id="acao-livre" rows="3" placeholder="Descreva a ação, com quem, onde e o que oferece"></textarea></label>' +
+        '<div class="row"><button class="btn primary" data-a="acaoLivre"' + (UI.mestreOcupado || p.pa < 1 ? ' disabled' : '') + '>' + (UI.mestreOcupado === 'livre' ? 'Pensando…' : 'Fazer (1 a 3 pt)') + '</button><button class="btn" data-a="entrevista">Dar entrevista</button><button class="btn" data-a="discurso">Fazer discurso</button></div>' +
+        (ult ? '<div class="card flat"><b class="small">' + (ult.permitido === false ? 'Não deu certo' : 'O que aconteceu') + '</b><p class="small">' + esc(ult.narracao) + '</p>' + (ult.efeitos ? '<p class="tiny muted">' + esc(ult.efeitos) + (ult.custo ? ' · ' + ult.custo + ' pt de agenda' : '') + '</p>' : '') + '</div>' : '')
+        : '<div class="row"><button class="btn primary" data-a="ia">Ligar a IA</button></div>') + '</section>';
+    return h;
+  }
+
+  function modalEntrevista(G, m) {
+    var p = G.jogador, c = G.paises[p.pais];
+    if (m.etapa === 'escolher') {
+      var J = PG.imprensa.jornaisPais(c.id), lista = (J.nacional || []).concat(PG.imprensa.regionais(c.id, p.base)).concat(PG.JORNAIS.intl.slice(0, 3));
+      return modalBase('Dar entrevista', 'Escolha o veículo. Jornais de linha oposta à sua fazem perguntas mais duras. Gasta 1 ponto de agenda.', '<div class="opcao-lista">' + lista.map(function (j, i) {
+        return '<button class="opcao" data-a="entJornal" data-v="' + i + '"><span class="tt"><span>' + esc(j.nome) + '</span><span class="pill">' + (j.lean < -0.3 ? 'esquerda' : j.lean > 0.3 ? 'direita' : 'centro') + '</span></span></button>';
+      }).join('') + '</div>', '');
+    }
+    if (m.etapa === 'carregando') return modalBase('Entrevista ao ' + m.jornal.nome, 'Preparando as perguntas…', '<p class="small">O repórter está chegando.</p>', '');
+    if (m.etapa === 'perguntas') return modalBase('Entrevista ao ' + m.jornal.nome, 'Repórter: ' + esc(m.reporter || '—') + '. Responda com suas palavras; evasivas custam caro.', m.perguntas.map(function (q, i) {
+      return '<label class="f">' + (i + 1) + '. ' + esc(q) + '<textarea id="ent-r' + i + '" rows="3"></textarea></label>';
+    }).join(''), '<button class="btn primary" data-a="entEnviar"' + (m.enviando ? ' disabled' : '') + '>' + (m.enviando ? 'O jornal está fechando a edição…' : 'Encerrar a entrevista') + '</button>');
+    var r = m.resultado;
+    return modalBase('Saiu no ' + m.jornal.nome, '', '<h3>' + esc(r.manchete || '') + '</h3><p class="small muted">' + esc(r.linha || '') + '</p><p>' + esc(r.avaliacao || '') + '</p><p class="tiny muted">' + esc(r.efeitos || '') + '</p>', '<button class="btn primary" data-a="fechar">Fechar</button>');
+  }
+
+  function modalDiscurso(G, m) {
+    if (m.resultado) return modalBase('Reação ao discurso', esc(m.plateia), '<p>' + esc(m.resultado.reacao || '') + '</p><p class="tiny muted">' + esc(m.resultado.efeitos || '') + '</p>', '<button class="btn primary" data-a="fechar">Fechar</button>');
+    var plateias = ['Plenário, na tribuna', 'Comício na sua base eleitoral', 'Convenção do partido', 'Ato de trabalhadores', 'Almoço com empresários', 'Culto religioso', 'Universidade, para estudantes', 'Rede nacional de rádio e TV'];
+    return modalBase('Fazer discurso', 'Escreva o discurso (ou os pontos principais). Gasta 1 ponto de agenda.', '<label class="f">Para quem<select id="disc-plateia">' + plateias.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select></label><label class="f">Discurso<textarea id="disc-texto" rows="7" placeholder="Senhoras e senhores…"></textarea></label>',
+      '<button class="btn primary" data-a="discEnviar"' + (m.enviando ? ' disabled' : '') + '>' + (m.enviando ? 'A plateia está reagindo…' : 'Discursar') + '</button>');
+  }
+
+  function cliqueMestre(a, el, v, G) {
+    var p = G && G.jogador, m = UI.modal;
+    function erro(e) { UI.mestreOcupado = null; toast((e && e.message) || 'A IA não respondeu.', true); render(); }
+    switch (a) {
+      case 'acEscolher': { var r = PG.mestre.escolher(G, el.dataset.id, +v); PG.jogo.salvar(G); toast(r.erro || r.msg, !!r.erro); render(); return true; }
+      case 'acLivre': {
+        var ta = document.getElementById('ac-livre-' + el.dataset.id), txt = ta && ta.value.trim(); if (!txt) { toast('Escreva sua resposta.', true); return true; }
+        if (!PG.ia.usa('mestre')) { toast('Ligue a IA em Ajustes.', true); return true; }
+        UI.mestreOcupado = el.dataset.id; render();
+        PG.mestre.livre(G, txt, el.dataset.id).then(function (r) { UI.mestreOcupado = null; UI.livreRes = r; UI.livreRes.ac = null; PG.jogo.salvar(G); render(); }, erro);
+        return true; }
+      case 'acaoLivre': {
+        var ta2 = document.getElementById('acao-livre'), t2 = ta2 && ta2.value.trim(); if (!t2) { toast('Descreva o que você quer fazer.', true); return true; }
+        if (p.pa < 1) { toast('Sem agenda este mês.', true); return true; }
+        UI.mestreOcupado = 'livre'; ta2.value = ''; render();
+        PG.mestre.livre(G, t2, null).then(function (r) { UI.mestreOcupado = null; UI.livreRes = r; PG.jogo.salvar(G); render(); }, erro);
+        return true; }
+      case 'entrevista': if (!PG.ia.usa('mestre')) { UI.aba = 'ajustes'; render(); toast('Ligue a IA para dar entrevistas.', true); return true; } UI.modal = { tipo: 'entrevista', etapa: 'escolher' }; render(); return true;
+      case 'entJornal': {
+        if (p.pa < 1) { toast('Sem agenda este mês.', true); return true; }
+        var c = G.paises[p.pais], J = PG.imprensa.jornaisPais(c.id), lista = (J.nacional || []).concat(PG.imprensa.regionais(c.id, p.base)).concat(PG.JORNAIS.intl.slice(0, 3));
+        m.jornal = lista[+v]; m.etapa = 'carregando'; p.pa -= 1; render();
+        PG.mestre.entrevistaPerguntas(G, m.jornal).then(function (r) { m.perguntas = (r.perguntas || []).slice(0, 4).map(String); m.reporter = r.reporter; m.etapa = 'perguntas'; if (UI.modal === m) render(); }, function (e) { UI.modal = null; erro(e); });
+        return true; }
+      case 'entEnviar': {
+        var resp = m.perguntas.map(function (q, i) { var x = document.getElementById('ent-r' + i); return x ? x.value.trim() : ''; });
+        m.enviando = true; render();
+        PG.mestre.entrevistaAvaliar(G, m.jornal, m.perguntas, resp).then(function (r) { m.resultado = r; m.etapa = 'fim'; PG.jogo.salvar(G); if (UI.modal === m) render(); }, function (e) { m.enviando = false; erro(e); });
+        return true; }
+      case 'discurso': if (!PG.ia.usa('mestre')) { UI.aba = 'ajustes'; render(); toast('Ligue a IA para discursar com texto livre.', true); return true; } UI.modal = { tipo: 'discurso' }; render(); return true;
+      case 'discEnviar': {
+        var tx = document.getElementById('disc-texto').value.trim(), pl = document.getElementById('disc-plateia').value;
+        if (tx.length < 20) { toast('Escreva um pouco mais.', true); return true; }
+        if (p.pa < 1) { toast('Sem agenda este mês.', true); return true; }
+        p.pa -= 1; m.enviando = true; m.plateia = pl; render();
+        PG.mestre.discurso(G, tx, pl).then(function (r) { m.resultado = r; PG.jogo.salvar(G); if (UI.modal === m) render(); }, function (e) { m.enviando = false; erro(e); });
+        return true; }
     }
     return false;
   }
@@ -980,7 +1069,7 @@ PG.ui = (function () {
     var el = e.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, v = el.dataset.v, G = PG.G;
     if (a === 'fechar-fundo') { if (e.target === el) { UI.modal = null; render(); } return; }
-    if (cliqueExtra3(a, el, v, G) || cliqueExtra(a, el, v, G) || cliqueExtra2(a, el, v, G)) return;
+    if (cliqueMestre(a, el, v, G) || cliqueExtra3(a, el, v, G) || cliqueExtra(a, el, v, G) || cliqueExtra2(a, el, v, G)) return;
     switch (a) {
       case 'nj': NJ[el.dataset.k] = v; lerForm();
         if (el.dataset.k === 'pais') { var d = PG.PAISES.filter(function (x) { return x.id === v; })[0]; NJ.partido = d.partidos[0].id; NJ.ideo = d.partidos[0].ideo; NJ.base = d.bases[0]; if (NJ.inicio !== 'nenhum') NJ.inicio = d.cargos.filter(function (c) { return c.tipo === 'leg_local'; })[0].id; }

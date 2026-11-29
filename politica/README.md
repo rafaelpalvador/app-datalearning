@@ -6,6 +6,14 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.5
+
+- **Mestre do jogo (IA):** a cada mês a IA cria 1 ou 2 acontecimentos novos ligados ao seu momento (projetos, rivais, crises, base, imprensa) e de 1 a 3 recados de bastidores. Você escolhe uma opção ou responde em texto livre.
+- **Agir:** escreva qualquer ação ("chamar o líder do PL para um café e oferecer apoio em troca da relatoria") e a IA narra o resultado, dentro do que o cargo permite, consumindo de 1 a 3 pontos de agenda.
+- **Entrevista:** escolha um jornal real; o repórter faz 3 perguntas sobre o momento, você responde e a matéria sai conforme as respostas.
+- **Discurso:** escolha a plateia, escreva o discurso, veja a reação.
+- **Recados sem IA:** cerca de 15 tipos novos (prefeitos, sindicatos, empresários, igrejas, embaixadas, estudantes, rivais do partido, pedidos de assinatura, governadores, alertas da assessoria), montados com os nomes, lugares e projetos do seu jogo.
+
 ## Novidades da v0.4
 
 - **Políticos reais no início:** Lula, Haddad, Hugo Motta, Alcolumbre, Tarcísio, Trump, Vance, Mike Johnson, Macron, Merz, Sánchez, Meloni, Starmer, Milei, Sheinbaum, Montenegro e outros, com seus cargos de 2025, idade, partido e funções; no Brasil, a eleição de 2026 é sorteada entre a reeleição de Lula e a vitória de Tarcísio. Titulares reais na OTAN, FMI, Banco Mundial, OMC, OMS e UE. Envelhecem e se aposentam (chance crescente depois dos 70) e são substituídos por sucessores fictícios. Por respeito a pessoas reais, o jogo nunca lhes atribui crimes, propina, delação, escândalo ou impeachment inventados.

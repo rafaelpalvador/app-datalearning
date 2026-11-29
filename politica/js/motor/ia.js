@@ -15,9 +15,11 @@ PG.ia = (function () {
     ollama: { nome: 'Ollama (local)', tipo: 'openai', base: 'http://localhost:11434/v1', modelo: 'llama3.1', semChave: true },
     custom: { nome: 'Outra API compatível com OpenAI', tipo: 'openai', base: '', modelo: '', semChave: true }
   };
-  var cfg = { ativo: false, provedor: 'pagina', chaves: {}, modelos: {}, bases: {}, leisNPC: true, usos: { conversa: true, jornais: true, leis: true, repercussao: true, leisNPC: true }, limiteMes: 30 };
+  var cfg = { ativo: false, provedor: 'pagina', chaves: {}, modelos: {}, bases: {}, leisNPC: true, usos: { mestre: true, conversa: true, jornais: true, leis: true, repercussao: true, leisNPC: true }, limiteMes: 40 };
   try { var s = localStorage.getItem(CH); if (s) { var o = JSON.parse(s); for (var k in o) cfg[k] = o[k]; } } catch (e) { /* sem armazenamento */ }
   cfg.usos = cfg.usos || { conversa: true, jornais: true, leis: true, repercussao: true, leisNPC: cfg.leisNPC !== false };
+  if (cfg.usos.mestre == null) cfg.usos.mestre = true;
+  if (cfg.limiteMes === 30) cfg.limiteMes = 40;
   function salvar() { try { localStorage.setItem(CH, JSON.stringify(cfg)); } catch (e) { /* ok */ } }
 
   var samplePromessa = null, sampleNegado = false;

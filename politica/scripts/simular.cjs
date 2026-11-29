@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -20,7 +20,7 @@ for (let i = 0; i < meses; i++) {
     if (casa) G.paises[pais].projetos.filter(b => b.estado==='tramitando' && b.proxVotacao===G.t).forEach(b => PG.carreira.votar(G, b.id, U.chance(0.6)?'sim':'nao'));
     G.paises[pais].projetos.filter(b => b.estado==='sancao').forEach(b => PG.carreira.decidirSancao(G, b.id, U.chance(0.7)));
     if (G.cartaPendente) PG.carreira.resolveCarta(G, 0);
-    (G.recados || []).filter(r => !r.resolvido).forEach(r => PG.bast.responderRecado(G, r.id, U.pick(r.opcoes).acao));
+    (G.recados || []).filter(r => !r.resolvido).forEach(r => { const i = U.rint(0, r.opcoes.length - 1); PG.bast.responderRecado(G, r.id, r.opcoes[i].acao, i); });
     { const c0 = G.paises[pais], bs = c0.projetos.filter(b => b.estado === 'tramitando');
       if (bs.length && c0.politicos && U.chance(0.5)) { const ofs = PG.bast.ofertasDisponiveis(G, p, true); const r = PG.bast.negociar(G, U.pick(c0.politicos).id, U.pick(bs).id, [U.pick(ofs)], 'favor'); if (r.erro) console.log('neg erro', r.erro); } }
     const acs = PG.acoes.disponiveis(G);

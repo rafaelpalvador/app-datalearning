@@ -605,6 +605,7 @@ PG.carreira = (function () {
 
   function sorteiaCarta(G, p, c) {
     if (G.cartaPendente) return;
+    if (PG.ia && PG.ia.usa('mestre') && U.chance(0.7)) return; // com IA, os acontecimentos vêm do mestre do jogo
     var cands = PG.CARTAS.filter(function (k) { return k.cond(G, p, c) && U.chance(k.prob); });
     if (cands.length) G.cartaPendente = U.pick(cands).id;
   }
