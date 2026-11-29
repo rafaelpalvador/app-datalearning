@@ -219,6 +219,8 @@ label.f small { font-weight: 400; color: var(--ink-3); }
 .jornal { gap: 10px; }
 .masthead { font-family: 'Old Standard TT', 'Times New Roman', Georgia, serif; font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; }
 .materia { display: flex; flex-direction: column; gap: 3px; padding-top: 8px; border-top: 1px solid var(--line); }
+.corpo { margin: 4px 0 2px; font-size: .9rem; line-height: 1.5; }
+.materia details summary, .clip summary { cursor: pointer; }
 .materia.principal b { font-size: 1.05rem; line-height: 1.3; }
 /* conversa */
 .chat { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }

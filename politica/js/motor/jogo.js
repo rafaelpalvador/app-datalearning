@@ -25,6 +25,7 @@ PG.jogo = (function () {
     if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c) && PG.ia.usa('leisNPC')) PG.leisCustom.leiDoGoverno(G, c);
     G.acontecimentos = (G.acontecimentos || []).filter(function (a) { return !a.resolvido && G.t - a.t < 3; });
     PG.eventos.mes(G);
+    PG.imprensa.redacaoMes(G);
     if (PG.ia.usa('mestre')) PG.mestre.gerarMes(G);
     var resumo = { t: G.t, pop: p.pop - antes.pop, prest: p.prest - antes.prest, fama: p.fama - antes.fama, mudouCargo: antes.cargos !== PG.carreira.tituloAtual(p) };
     G.ultimoResumo = resumo;

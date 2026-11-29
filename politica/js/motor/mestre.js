@@ -138,12 +138,12 @@ PG.mestre = (function () {
     var prompt = 'Você é o mestre de um simulador político realista. ' + REGRAS + '\n\n' + contexto(G) +
       '\n\nENTREVISTA AO ' + jornal.nome + ':\n' + qa +
       '\n\nAvalie como o jornal publica a entrevista e como público, grupos, partido e políticos reagem. Respostas evasivas, contraditórias ou ofensivas custam caro; respostas firmes e coerentes com a base rendem. Se o jogador fizer acusações contra pessoas reais, trate como difamação com consequência negativa para ele.' +
-      '\nJSON: {"manchete":"como o jornal publica","linha":"linha fina","tom":−2..2,"avaliacao":"2 frases de análise para o jogador","ef":{...}}';
+      '\nJSON: {"manchete":"como o jornal publica","linha":"linha fina","corpo":"3 a 4 frases resumindo a matéria publicada","tom":−2..2,"avaliacao":"2 frases de análise para o jogador","ef":{...}}';
     return PG.ia.json(prompt).then(function (r) {
       var p = G.jogador, c = G.paises[p.pais];
       var it = PG.imprensa.cobrir(G, { pais: c.id, alcance: Math.max(2, PG.imprensa.alcanceJogador(G)), regiao: p.base, txt: String(r.manchete || 'Entrevista de ' + p.nome), jogador: true, valencia: U.clamp(+r.tom || 0, -2, 2), paisNome: c.def.nome });
       var pr = it.filter(function (x) { return x.jornal === jornal.nome; })[0] || it[0];
-      if (pr) { pr.manchete = String(r.manchete || pr.manchete).slice(0, 180); pr.linha = String(r.linha || pr.linha).slice(0, 260); pr.tom = U.clamp(+r.tom || 0, -2, 2); pr.ia = true; }
+      if (pr) { pr.manchete = String(r.manchete || pr.manchete).slice(0, 180); pr.linha = String(r.linha || pr.linha).slice(0, 260); if (r.corpo) pr.corpo = String(r.corpo).slice(0, 1200); pr.tom = U.clamp(+r.tom || 0, -2, 2); pr.ia = true; }
       var res = aplicar(G, r.ef, 'Entrevista ao ' + jornal.nome);
       K().registro(G, p, 'Entrevista ao ' + jornal.nome + ': "' + String(r.manchete || '').slice(0, 100) + '"');
       return { manchete: r.manchete, linha: r.linha, avaliacao: r.avaliacao, efeitos: res, tom: r.tom };

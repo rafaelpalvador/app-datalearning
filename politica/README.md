@@ -6,6 +6,10 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.6.1
+- Imprensa com matéria completa: além da manchete e da linha fina, cada notícia tem um corpo de 3 a 4 frases com o fato, o contexto (placar da votação, apoio nas pesquisas, exemplo real, fase da investigação, economia), a reação de fontes conforme a linha editorial do jornal e o ângulo regional, econômico ou internacional.
+- Com a IA ligada (Jornais), a redação de cada jornal reescreve todo mês as matérias principais do seu país com o estilo dele; repercussão e entrevistas também trazem o corpo da matéria.
+
 ## Novidades da v0.6
 
 - **Versão Linux:** o GitHub Actions gera `Mandato-<versão>-linux-x86_64.AppImage`, `.deb` e o pacote do Arch (artifact `Mandato-Linux`).
