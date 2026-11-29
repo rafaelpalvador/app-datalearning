@@ -85,7 +85,7 @@ PG.mestre = (function () {
         return { id: U.uid('ac'), t: G.t, titulo: String(a.titulo || 'Acontecimento').slice(0, 80), texto: String(a.texto || '').slice(0, 900), npc: a.npc || null,
           opcoes: (a.opcoes || []).slice(0, 4).map(function (o) { return { txt: String(o.txt || '').slice(0, 120), ef: o.ef || {} }; }), ia: true };
       }).filter(function (a) { return a.opcoes.length; });
-      G.acontecimentos = ac.concat((G.acontecimentos || []).filter(function (x) { return !x.resolvido && G.t - x.t < 2; })).slice(0, 4);
+      G.acontecimentos = (G.acontecimentos || []).filter(function (x) { return (!x.resolvido && G.t - x.t < 3) || x.resolvidoEm === G.t; }).concat(ac).slice(0, 6);
       (r.recados || []).slice(0, 3).forEach(function (x) {
         PG.bast.novoRecado(G, { de: x.npc && U.byId(c.politicos, x.npc) ? x.npc : null, remetente: String(x.de || '').slice(0, 80), tipo: 'ia', titulo: String(x.titulo || 'Recado').slice(0, 80), texto: String(x.texto || '').slice(0, 600),
           opcoes: (x.opcoes || []).slice(0, 3).map(function (o) { return { txt: String(o.txt || '').slice(0, 100), acao: 'ef', ef: o.ef || {} }; }), ia: true });
@@ -98,8 +98,10 @@ PG.mestre = (function () {
 
   function escolher(G, acId, i) {
     var a = U.byId(G.acontecimentos || [], acId); if (!a || a.resolvido) return { erro: 'Já resolvido.' };
-    var o = a.opcoes[i]; a.resolvido = true; a.escolha = o.txt;
+    if (a.evId) return PG.eventos.escolher(G, a, i);
+    var o = a.opcoes[i]; a.resolvido = true; a.resolvidoEm = G.t; a.escolha = o.txt;
     var r = aplicar(G, o.ef, a.titulo);
+    a.resultado = 'Você seguiu esse caminho.'; a.efeitos = r;
     K().registro(G, G.jogador, a.titulo + ': ' + o.txt + '.');
     return { msg: o.txt + (r ? ' → ' + r : '') };
   }
@@ -116,7 +118,7 @@ PG.mestre = (function () {
       var custo = U.clamp(Math.round(+r.custo || 1), 1, 3);
       if (!a) p.pa = Math.max(0, p.pa - custo);
       var res = aplicar(G, r.ef, a ? a.titulo : 'Ação livre');
-      if (a) { a.resolvido = true; a.escolha = texto; }
+      if (a) { a.resolvido = true; a.resolvidoEm = G.t; a.escolha = texto; a.resultado = String(r.narracao || '').slice(0, 1200); a.efeitos = res; }
       var narr = String(r.narracao || '').slice(0, 1200);
       K().registro(G, p, (a ? a.titulo + ': ' : 'Ação: ') + texto.slice(0, 120));
       if (r.desdobramento) { G.acontecimentosFuturos = (G.acontecimentosFuturos || []).concat([String(r.desdobramento).slice(0, 300)]).slice(-6); }

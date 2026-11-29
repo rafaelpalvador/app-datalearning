@@ -4,10 +4,7 @@
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const raiz = path.join(__dirname, '..', '..'), pol = path.join(raiz, 'politica');
 const ID = 'app.mandato.politica', NOME = 'Mandato';
-const web = path.join(raiz, 'dist-mandato');
-fs.rmSync(web, { recursive: true, force: true }); fs.mkdirSync(path.join(web, 'vendor'), { recursive: true });
-execFileSync('node', [path.join(pol, 'scripts/empacotar.cjs'), path.join(web, 'index.html')], { stdio: 'inherit' });
-fs.copyFileSync(path.join(raiz, 'vendor/anthropic-sdk.js'), path.join(web, 'vendor/anthropic-sdk.js'));
+execFileSync('node', [path.join(__dirname, 'web.cjs')], { stdio: 'inherit' });
 fs.writeFileSync(path.join(raiz, 'capacitor.config.json'), JSON.stringify({
   appId: ID, appName: NOME, webDir: 'dist-mandato', backgroundColor: '#1c2f8f',
   android: { adjustMarginsForEdgeToEdge: 'auto', allowMixedContent: false, webContentsDebuggingEnabled: false },

@@ -1,0 +1,20 @@
+{
+  "appId": "app.mandato.desktop",
+  "productName": "Mandato",
+  "copyright": "Mandato",
+  "extraMetadata": { "name": "mandato", "main": "politica/desktop/main.cjs", "description": "Mandato: simulador de carreira política" },
+  "directories": { "output": "release-mandato", "buildResources": "politica/desktop" },
+  "files": ["politica/desktop/**", "dist-mandato/**", "!node_modules/**/*"],
+  "asar": true,
+  "linux": {
+    "target": ["AppImage", "deb", "pacman"],
+    "icon": "politica/desktop/icon.png",
+    "category": "Game",
+    "synopsis": "Simulador de carreira política",
+    "maintainer": "Mandato <mandato@users.noreply.github.com>",
+    "artifactName": "Mandato-${version}-linux-${arch}.${ext}",
+    "executableName": "mandato",
+    "desktop": { "Name": "Mandato", "Comment": "Simulador de carreira política", "Categories": "Game;StrategyGame;" }
+  },
+  "deb": { "depends": ["libnss3", "libgtk-3-0", "libxss1", "libasound2"] }
+}

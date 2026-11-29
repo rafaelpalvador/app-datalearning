@@ -35,5 +35,6 @@ function desenhar(tam, modo, w, h) {
     const buf = fs.readFileSync(f), w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
     await salvar(path.join(out, dir, 'splash.png'), w, h, 'splash');
   }
+  await salvar(path.join(__dirname, '..', 'desktop', 'icon.png'), 512, 512, 'redondo');
   await b.close(); console.log('ícones gerados em', out);
 })();

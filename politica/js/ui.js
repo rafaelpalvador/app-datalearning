@@ -962,13 +962,15 @@ PG.ui = (function () {
   // ================= Mestre do jogo (IA) =================
   function painelMestre(G) {
     var p = G.jogador, h = '', ia = PG.ia.usa('mestre');
-    var acs = (G.acontecimentos || []).filter(function (a) { return !a.resolvido; });
+    var acs = (G.acontecimentos || []).filter(function (a) { return !a.resolvido || a.resolvidoEm === G.t; });
     if (G.mestreCarregando === G.t) h += '<section class="card"><span class="eyebrow">Acontecimentos do mês</span><p class="small">A IA está preparando o que vai acontecer com você este mês…</p></section>';
     acs.forEach(function (a) {
+      if (a.resolvido) { h += '<section class="card"><span class="eyebrow">' + esc(a.titulo) + ' · resolvido</span><p class="small"><b>Você:</b> ' + esc(a.escolha || '') + '</p><p>' + esc(a.resultado || '') + '</p>' + (a.efeitos ? '<p class="tiny muted">' + esc(a.efeitos) + '</p>' : '') + '</section>'; return; }
       var res = UI.livreRes && UI.livreRes.ac === a.id ? UI.livreRes : null;
       h += '<section class="card alert"><span class="eyebrow">Acontecimento · ' + U.data(a.t) + (a.ia ? ' · criado pela IA' : '') + '</span><h2>' + esc(a.titulo) + '</h2><p>' + esc(a.texto) + '</p><div class="opcao-lista">' +
         a.opcoes.map(function (o, i) { return '<button class="opcao" data-a="acEscolher" data-id="' + a.id + '" data-v="' + i + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div>' +
-        '<div class="stack"><label class="f">Ou responda do seu jeito<textarea id="ac-livre-' + a.id + '" rows="2" placeholder="Escreva o que você faz ou diz"></textarea></label><div class="row"><button class="btn sm primary" data-a="acLivre" data-id="' + a.id + '"' + (UI.mestreOcupado ? ' disabled' : '') + '>' + (UI.mestreOcupado === a.id ? 'Pensando…' : 'Responder') + '</button></div></div></section>';
+        (a.evId ? '<p class="tiny muted">Cada escolha tem mais de um desfecho possível; reputação, prestígio, notoriedade e sorte pesam.</p>' : '') +
+        (PG.ia.usa('mestre') ? '' : '<!--sem-ia-->') + '<div class="stack"' + (PG.ia.usa('mestre') ? '' : ' hidden') + '><label class="f">Ou responda do seu jeito<textarea id="ac-livre-' + a.id + '" rows="2" placeholder="Escreva o que você faz ou diz"></textarea></label><div class="row"><button class="btn sm primary" data-a="acLivre" data-id="' + a.id + '"' + (UI.mestreOcupado ? ' disabled' : '') + '>' + (UI.mestreOcupado === a.id ? 'Pensando…' : 'Responder') + '</button></div></div></section>';
     });
     var ult = UI.livreRes && !UI.livreRes.ac ? UI.livreRes : null;
     h += '<section class="card"><div class="row between"><h3>Agir</h3><span class="small muted">' + (ia ? 'A IA narra o resultado dentro do que o seu cargo permite.' : 'Precisa de IA ligada (aba Ajustes).') + '</span></div>' +

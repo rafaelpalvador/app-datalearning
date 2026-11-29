@@ -109,6 +109,25 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Mandato-Android, path: release/*.apk }
 
+  mandato-linux:
+    name: Mandato — jogo de política (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y libarchive-tools   # bsdtar, para o pacote do Arch
+      - run: node politica/scripts/web.cjs
+      - run: npx electron-builder --config politica/electron-builder.json --linux AppImage deb pacman --x64 --publish never -c.extraMetadata.version=$(node -p "require('./politica/versao.json').versao")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mandato-Linux
+          path: |
+            release-mandato/*.AppImage
+            release-mandato/*.deb
+            release-mandato/*.pacman
+
   windows:
     name: Windows 11 (instalador + portátil)
     needs: [validate, pyodide]

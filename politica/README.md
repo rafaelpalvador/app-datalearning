@@ -6,6 +6,11 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.6
+
+- **Versão Linux:** o GitHub Actions gera `Mandato-<versão>-linux-x86_64.AppImage`, `.deb` e o pacote do Arch (artifact `Mandato-Linux`).
+- **Acontecimentos não determinísticos:** cerca de 40 situações em 14 temas (economia, desastres, saúde, segurança, social, corrupção de terceiros, imprensa e redes, partido, legislativo, governo, relações internacionais, campanha, gestão local, vida pessoal), conforme o cargo. Cada texto sorteia cidades, empresas, valores e pessoas; cada opção tem de 2 a 3 desfechos possíveis, com probabilidade que muda com reputação, prestígio, notoriedade, popularidade e relação com o partido, mais a sorte. Alguns desfechos agendam desdobramentos meses depois (CPI que você criou, delação de ex-assessor, vídeo do envelope, doador que volta a cobrar, conta de água após a privatização).
+
 ## Novidades da v0.5
 
 - **Mestre do jogo (IA):** a cada mês a IA cria 1 ou 2 acontecimentos novos ligados ao seu momento (projetos, rivais, crises, base, imprensa) e de 1 a 3 recados de bastidores. Você escolhe uma opção ou responde em texto livre.
