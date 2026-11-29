@@ -115,6 +115,8 @@ PG.ui = (function () {
     h += '<section class="passo"><h3><span class="n">5</span> Ponto de partida</h3><div class="cedula">' + inicios.map(function (o) {
       return '<button data-a="nj" data-k="inicio" data-v="' + o.id + '" aria-pressed="' + (o.id === NJ.inicio) + '"><b class="small">' + esc(o.titulo) + '</b><span class="tiny muted">' + esc(o.txt) + '</span></button>';
     }).join('') + '</div></section>';
+    h += '<section class="passo"><h3><span class="n">★</span> Inteligência artificial (opcional)</h3><p class="small muted">Com IA, políticos conversam com você em texto livre, jornais escrevem manchetes próprias e governos criam leis novas. Dá para configurar depois, na aba Ajustes.</p>' +
+      (UI.iaInicio ? '<div class="card">' + camposIA() + '</div>' : '<div class="row"><button class="btn" data-a="ia">' + (PG.ia.pronto() ? 'IA ligada: ' + esc(PG.ia.rotulo()) + ' · alterar' : 'Configurar IA agora') + '</button></div>') + '</section>';
     h += '<section class="passo"><h3><span class="n">6</span> Quem é você</h3><div class="grid g3">' +
       '<label class="f">Nome<input type="text" id="nj-nome" maxlength="40" placeholder="Ex.: Helena Duarte" value="' + esc(NJ.nome) + '"></label>' +
       '<label class="f">Idade <small>mínimo legal varia por cargo</small><input type="number" id="nj-idade" min="18" max="70" value="' + NJ.idade + '"></label>' +
@@ -129,7 +131,7 @@ PG.ui = (function () {
   }
 
   // ================= jogo =================
-  var ABAS = [['gabinete', 'Gabinete'], ['plenario', 'Plenário'], ['bastidores', 'Bastidores'], ['imprensa', 'Imprensa'], ['economia', 'Economia'], ['mundo', 'Mundo'], ['carreira', 'Carreira'], ['enciclopedia', 'Enciclopédia']];
+  var ABAS = [['gabinete', 'Gabinete'], ['plenario', 'Plenário'], ['bastidores', 'Bastidores'], ['imprensa', 'Imprensa'], ['economia', 'Economia'], ['mundo', 'Mundo'], ['carreira', 'Carreira'], ['enciclopedia', 'Enciclopédia'], ['ajustes', 'Ajustes']];
 
   function pendencias(G) {
     var p = G.jogador, c = G.paises[p.pais], n = 0;
@@ -148,9 +150,9 @@ PG.ui = (function () {
     var nRec = (G.recados || []).filter(function (r) { return !r.resolvido; }).length;
     var h = '<div class="app"><aside class="side">' + ficha(G) + '</aside><div class="main">';
     h += '<div class="topbar"><span class="data">' + U.MESES_LONGOS[U.mes(G.t)] + ' ' + U.ano(G.t) + '</span><span>' + c.def.bandeira + '</span><span class="small muted esconder-sm">' + esc(c.def.nome) + '</span><span class="spacer"></span>' +
-      '<span class="small muted agenda-txt">Agenda ' + p.pa + '/' + p.paMax + '</span><button class="btn primary" data-a="encerrar">Encerrar mês →</button></div>';
+      '<button class="btn sm ' + (PG.ia.pronto() ? '' : 'ghost') + '" data-a="ia" title="Configurar a IA">' + (PG.ia.pronto() ? 'IA ligada' : 'IA desligada') + '</button><span class="small muted agenda-txt">Agenda ' + p.pa + '/' + p.paMax + '</span><button class="btn primary" data-a="encerrar">Encerrar mês →</button></div>';
     h += '<nav class="tabs" role="tablist">' + ABAS.map(function (a) { return '<button role="tab" data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? ' <span class="badge">' + pend + '</span>' : '') + (a[0] === 'gabinete' && G.cartaPendente ? ' <span class="badge">!</span>' : '') + (a[0] === 'bastidores' && nRec ? ' <span class="badge">' + nRec + '</span>' : '') + '</button>'; }).join('') + '</nav>';
-    h += '<div class="content">' + ({ gabinete: abaGabinete, plenario: abaPlenario, economia: abaEconomia, mundo: abaMundo, carreira: abaCarreira, noticias: abaImprensa, bastidores: abaBastidores, imprensa: abaImprensa, enciclopedia: abaEnciclopedia }[UI.aba] || abaGabinete)(G) + '</div>';
+    h += '<div class="content">' + ({ gabinete: abaGabinete, plenario: abaPlenario, economia: abaEconomia, mundo: abaMundo, carreira: abaCarreira, noticias: abaImprensa, bastidores: abaBastidores, imprensa: abaImprensa, ajustes: abaAjustes, enciclopedia: abaEnciclopedia }[UI.aba] || abaGabinete)(G) + '</div>';
     h += '</div></div>';
     h += '<nav class="bottomnav">' + ABAS.map(function (a) { return '<button data-a="aba" data-v="' + a[0] + '" aria-selected="' + (UI.aba === a[0]) + '">' + a[1] + (a[0] === 'plenario' && pend ? '<span class="badge">' + pend + '</span>' : '') + (a[0] === 'bastidores' && nRec ? '<span class="badge">' + nRec + '</span>' : '') + '</button>'; }).join('') + '</nav>';
     if (UI.modal) h += modalHTML(G);
@@ -472,6 +474,7 @@ PG.ui = (function () {
   function abrirAcao(id) {
     var G = PG.G, a = U.byId(PG.acoes.LISTA, id);
     if (id === 'orcamento') { var cO = G.paises[G.jogador.pais]; UI.modal = { tipo: 'orc', valores: Object.assign({}, cO.orcAreas || {}) }; render(); return; }
+    if (id === 'ministerio') { UI.modal = { tipo: 'ministerio' }; render(); return; }
     if (id === 'bastidores') { UI.aba = 'bastidores'; render(); window.scrollTo(0, 0); return; }
     if (!a.arg) { executar(id, null); return; }
     UI.modal = { tipo: 'arg', acao: id, passo: 1 };
@@ -483,9 +486,10 @@ PG.ui = (function () {
     if (m.tipo === 'resumo') return resumoHTML(G, m);
     if (m.tipo === 'neg') return modalNegociar(G, m);
     if (m.tipo === 'orc') return modalOrc(G, m);
+    if (m.tipo === 'ministerio') return modalMinisterio(G, m);
+    if (m.tipo === 'perfil') return modalPerfil(G, m);
     if (m.tipo === 'conversa') return modalConversa(G, m);
     if (m.tipo === 'lei') return modalLei(G, m);
-    if (m.tipo === 'ia') return modalIA(G);
     if (m.tipo === 'escolherNpc') {
       var bE = U.byId(c.projetos, m.bill);
       return modalBase('Negociar votos', esc(PG.leg.nomeProjeto(bE)), '<p class="small">Com quem você quer falar? Líderes orientam bancadas inteiras; coordenadores de frentes movem votos de vários partidos.</p><div class="opcao-lista">' + c.politicos.slice().sort(function (x, y) { return y.influencia - x.influencia; }).map(function (n) {
@@ -604,7 +608,7 @@ PG.ui = (function () {
       lista.map(function (n) {
         var pa = U.byId(c.partidos, n.partido), f = n.faccao ? U.byId(c.faccoes, n.faccao) : null;
         var tags = (n.rancor > 40 ? ' <span class="pill bad">rancor</span>' : '') + (n.deve > 0 ? ' <span class="pill good">te deve ' + n.deve + '</span>' : '') + (n.investigado ? ' <span class="pill warn">investigado</span>' : '') + (n.ganancia > 0.75 && n.rel > 20 ? ' <span class="pill">fisiológico</span>' : '');
-        return '<tr><td><b>' + esc(n.nome) + '</b> ' + chipPartido(pa) + tags + '</td><td class="small">' + esc(n.cargo) + (f && !n.liderFaccao ? '<br><span class="muted">' + esc(f.nome) + '</span>' : '') + '</td><td class="n">' + n.influencia + '</td><td>' + relPill(n.rel) + '</td><td class="small muted">' + (n.memoria[0] ? esc(n.memoria[0].txt) : '—') + '</td>' +
+        return '<tr><td><button class="link" data-a="perfil" data-v="' + n.id + '"><b>' + esc(n.nome) + '</b></button> ' + chipPartido(pa) + (n.real ? ' <span class="pill accent">real</span>' : '') + tags + '<br><span class="tiny muted">' + PG.elenco.idade(G, n) + ' anos</span></td><td class="small">' + esc(n.cargo) + (f && !n.liderFaccao ? '<br><span class="muted">' + esc(f.nome) + '</span>' : '') + '</td><td class="n">' + n.influencia + '</td><td>' + relPill(n.rel) + '</td><td class="small muted">' + (n.memoria[0] ? esc(n.memoria[0].txt) : '—') + '</td>' +
           '<td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="conversa" data-v="' + n.id + '">Conversar</button><button class="btn sm primary" data-a="negociar" data-v="' + n.id + '">Negociar</button></div></td></tr>';
       }).join('') + '</table></div>' + (todos.length > 20 ? '<button class="btn sm ghost" data-a="verTodos">' + (UI.verTodos ? 'Mostrar só os 20 mais influentes' : 'Ver todos os ' + todos.length + ' políticos') + '</button>' : '') + '</section>';
     // facções
@@ -855,6 +859,100 @@ PG.ui = (function () {
     return false;
   }
 
+  // ================= Ajustes (IA e jogo) =================
+  function camposIA() {
+    var cfg = PG.ia.cfg, P = PG.ia.PROV, pv = P[cfg.provedor], sug = PG.ia.SUGESTOES[cfg.provedor] || [];
+    var h = '<label class="chk grande"><input type="checkbox" id="ia-ativo"' + (cfg.ativo ? ' checked' : '') + '> <b>Usar IA no jogo</b></label>';
+    h += '<div class="stack"><b class="small">1. Provedor</b><div class="cedula">' + Object.keys(P).map(function (k) {
+      var dis = k === 'pagina' && !PG.ia.paginaDisponivel();
+      return '<button data-a="iaProv" data-v="' + k + '" aria-pressed="' + (cfg.provedor === k) + '"' + (dis ? ' disabled' : '') + '><b class="small">' + esc(P[k].nome) + '</b><span class="tiny muted">' + ({ pagina: dis ? 'só dentro do claude.ai' : 'sem chave, usa sua conta Claude', anthropic: 'chave paga', gemini: 'tem cota gratuita', openai: 'chave paga', openrouter: 'vários modelos', groq: 'tem cota gratuita, rápido', ollama: 'no seu PC, não funciona no APK', custom: 'endereço próprio (HTTPS)' }[k] || '') + '</span></button>';
+    }).join('') + '</div></div>';
+    if (cfg.provedor !== 'pagina') {
+      var site = { anthropic: 'console.anthropic.com', gemini: 'aistudio.google.com/apikey', openai: 'platform.openai.com/api-keys', openrouter: 'openrouter.ai/keys', groq: 'console.groq.com/keys' }[cfg.provedor];
+      if (!(pv.semChave && cfg.provedor !== 'custom')) h += '<label class="f">2. Chave de API' + (site ? ' <small>Crie em ' + site + '. Fica salva só neste aparelho.</small>' : '') + '<input type="password" id="ia-chave" autocomplete="off" placeholder="' + esc(pv.dica || 'opcional') + '" value="' + esc(cfg.chaves[cfg.provedor] || '') + '"></label>';
+      h += '<label class="f">3. Modelo <small>Deixe em branco para usar ' + esc(pv.modelo || 'o padrão') + '.</small><input type="text" id="ia-modelo" list="ia-modelos" placeholder="' + esc(pv.modelo || '') + '" value="' + esc(cfg.modelos[cfg.provedor] || '') + '"><datalist id="ia-modelos">' + sug.map(function (m) { return '<option value="' + esc(m) + '">'; }).join('') + '</datalist></label>';
+      if (cfg.provedor === 'custom') h += '<label class="f">Endereço da API<input type="text" id="ia-base" placeholder="https://meu-servidor/v1" value="' + esc(cfg.bases.custom || '') + '"></label>';
+      if (cfg.provedor === 'anthropic' && location.protocol === 'file:') h += '<p class="small down">Aberto direto do arquivo, o Claude pela chave não carrega. Use o APK, o link do claude.ai ou "npm start".</p>';
+    }
+    var u = cfg.usos || {};
+    h += '<div class="stack"><b class="small">O que a IA faz</b>' + [['conversa', 'Conversas livres com políticos (Bastidores)'], ['jornais', 'Jornais reescrevem manchetes com a linha editorial de cada um'], ['repercussao', 'Repercussão: falas de políticos, reação de grupos e desdobramentos'], ['leis', 'Análise das leis que você escreve'], ['leisNPC', 'Governos criam leis novas fora do catálogo']].map(function (x) {
+      return '<label class="chk"><input type="checkbox" id="ia-uso-' + x[0] + '"' + (u[x[0]] !== false ? ' checked' : '') + '> ' + x[1] + '</label>';
+    }).join('') + '</div>';
+    h += '<label class="f">Limite de chamadas por mês do jogo <small>Controla o gasto. 0 = sem limite.</small><input type="number" id="ia-limite" min="0" max="200" value="' + (cfg.limiteMes || 0) + '"></label>';
+    h += '<div class="row"><button class="btn" data-a="iaTestar">Testar conexão</button><button class="btn primary" data-a="iaSalvar">Salvar</button><span class="small">' + esc(m2 || '') + '</span></div>';
+    h += '<p class="small muted">Estado: <b>' + esc(PG.ia.rotulo()) + '</b>' + (PG.G ? ' · chamadas neste mês: ' + PG.ia.usoMes() : '') + (PG.ia.ultimoErro() ? '<br><span class="down">Último erro: ' + esc(PG.ia.ultimoErro()) + '</span>' : '') + '</p>';
+    return h;
+  }
+
+  function abaAjustes(G) {
+    var h = '<h2>Ajustes</h2><section class="card"><h3>Inteligência artificial</h3>' + camposIA() + '</section>';
+    h += '<section class="card"><h3>Jogo</h3><div class="row"><button class="btn" data-a="salvar">Salvar agora</button><button class="btn" data-a="exportar">Exportar ou importar carreira</button><button class="btn" data-a="tema">Alternar tema claro/escuro</button><button class="btn bad" data-a="novo">Começar nova carreira</button></div><p class="small muted">O jogo salva sozinho a cada mês, neste aparelho.</p></section>';
+    h += '<section class="card"><h3>Sobre os políticos</h3><p class="small">O jogo começa com políticos reais nos cargos que ocupavam em 2025 (o que mudou em 2026 é simulado). Eles envelhecem, se aposentam e são substituídos por personagens fictícios. Por respeito a pessoas reais, o jogo nunca lhes atribui crimes, propinas, delações, escândalos ou impeachment inventados: isso só acontece com personagens fictícios. Partidos, jornais, instituições e leis são reais.</p></section>';
+    return h;
+  }
+
+  // ================= Ministério =================
+  function modalMinisterio(G, m) {
+    var p = G.jogador, c = G.paises[p.pais];
+    if (!m.area) {
+      return modalBase('Seu ministério', 'Escolha a pasta. Cada nomeação gasta 1 ponto de agenda.', '<div class="opcao-lista">' + c.gov.ministros.map(function (mm) {
+        var pa = mm.partido ? U.byId(c.partidos, mm.partido) : null;
+        return '<button class="opcao" data-a="minArea" data-v="' + mm.area + '"><span class="tt"><span>' + esc(PG.AREAS[mm.area]) + '</span><span class="row" style="gap:4px">' + (pa ? chipPartido(pa) : '<span class="pill">técnico</span>') + '</span></span><span class="small muted">Hoje: ' + esc(mm.nome) + (mm.real ? ' (pessoa real)' : '') + '</span></button>';
+      }).join('') + '</div>', '');
+    }
+    var cands = PG.elenco.candidatosMinistro(G, c).slice(0, 25);
+    return modalBase('Ministro(a) de ' + PG.AREAS[m.area], 'Partido de fora da base pode recusar. Nos EUA, o Senado sabatina.', '<div class="opcao-lista"><button class="opcao" data-a="minNomear" data-v="tecnico"><span class="tt"><span>Nome técnico, sem partido</span><span class="pill">mercado +</span></span><span class="small muted">Competência e credibilidade; a base reclama de perder espaço.</span></button>' +
+      cands.map(function (n) { var pa = U.byId(c.partidos, n.partido), base = c.gov.coal.indexOf(n.partido) >= 0; return '<button class="opcao" data-a="minNomear" data-v="' + n.id + '"><span class="tt"><span>' + esc(n.nome) + ' ' + chipPartido(pa) + (n.real ? ' <span class="pill">real</span>' : '') + '</span><span class="row" style="gap:4px"><span class="pill ' + (base ? 'good' : 'warn') + '">' + (base ? 'da base' : 'fora da base') + '</span><span class="pill">' + n.influencia + ' votos</span>' + relPill(n.rel) + '</span></span><span class="small muted">' + esc(n.cargo) + '</span></button>'; }).join('') + '</div>', '');
+  }
+
+  // ================= Perfil do político =================
+  function modalPerfil(G, m) {
+    var p = G.jogador, c = G.paises[p.pais], n = U.byId(c.politicos, m.npc);
+    if (!n) return '';
+    var pa = U.byId(c.partidos, n.partido), f = n.faccao ? U.byId(c.faccoes, n.faccao) : null;
+    var papel = n.papel || (n.presidente ? 'pres_' + (n.presidente === 'camara' ? 'camara' : 'senado') : n.liderBancada ? 'lider_bancada' : n.liderFaccao ? 'lider_bancada' : 'figura');
+    var funcoes = [n.cargo];
+    if (pa && pa.lider === n.nome) funcoes.push('Líder do ' + pa.sigla);
+    if (c.gov.chefe === n.nome) funcoes.push(c.def.chefeGov);
+    if (c.gov.vice === n.nome) funcoes.push('Vice');
+    c.gov.ministros.forEach(function (mm) { if (mm.nome === n.nome) funcoes.push('Ministro(a) de ' + PG.AREAS[mm.area]); });
+    if (f && n.cargo.indexOf(f.nome) < 0) funcoes.push((n.liderFaccao ? 'Coordena a ' : 'Integra a ') + f.nome);
+    var corpo = '<div class="row">' + (pa ? chipPartido(pa) : '') + (n.real ? '<span class="pill accent">pessoa real</span>' : '<span class="pill">personagem fictício</span>') + '<span class="pill">' + PG.elenco.idade(G, n) + ' anos</span><span class="pill">move ~' + n.influencia + ' votos</span>' + relPill(n.rel) + '</div>' +
+      '<div class="stack"><b class="small">Funções</b>' + funcoes.filter(function (x, i, a) { return x && a.indexOf(x) === i; }).map(function (x) { return '<span class="small">• ' + esc(x) + '</span>'; }).join('') + '</div>' +
+      '<p class="small"><b>O que o cargo permite:</b> ' + esc(PG.FUNCOES[papel] || PG.FUNCOES.figura) + '</p>' +
+      (n.real ? '' : '<p class="small muted">Perfil: ganância ' + Math.round(n.ganancia * 100) + '% · lealdade ' + Math.round(n.lealdade * 100) + '% · ambição ' + Math.round(n.ambicao * 100) + '%</p>') +
+      '<p class="small muted">Aposentadoria: a chance cresce depois dos 70 anos; quem sai é substituído por um sucessor do mesmo partido.</p>' +
+      '<div class="stack"><b class="small">O que ele(a) lembra de você</b>' + (n.memoria.length ? n.memoria.map(function (x) { return '<span class="small">' + U.data(x.t) + ' · ' + esc(x.txt) + '</span>'; }).join('') : '<span class="small muted">Nada ainda.</span>') + '</div>';
+    return modalBase(n.nome, esc(n.cargo), corpo, '<button class="btn" data-a="conversa" data-v="' + n.id + '">Conversar</button><button class="btn primary" data-a="negociar" data-v="' + n.id + '">Negociar</button>');
+  }
+
+  function lerIA2() {
+    var cfg = PG.ia.cfg, g = function (id) { return document.getElementById(id); };
+    if (g('ia-ativo')) cfg.ativo = g('ia-ativo').checked;
+    if (g('ia-chave')) cfg.chaves[cfg.provedor] = g('ia-chave').value.trim();
+    if (g('ia-modelo')) cfg.modelos[cfg.provedor] = g('ia-modelo').value.trim();
+    if (g('ia-base')) cfg.bases.custom = g('ia-base').value.trim();
+    if (g('ia-limite')) cfg.limiteMes = Math.max(0, +g('ia-limite').value || 0);
+    cfg.usos = cfg.usos || {};
+    ['conversa', 'jornais', 'repercussao', 'leis', 'leisNPC'].forEach(function (k) { var el = g('ia-uso-' + k); if (el) cfg.usos[k] = el.checked; });
+    cfg.leisNPC = cfg.usos.leisNPC !== false;
+    PG.ia.salvar();
+  }
+
+  function cliqueExtra3(a, el, v, G) {
+    var m = UI.modal;
+    switch (a) {
+      case 'iaProv': if (!PG.G) lerForm(); lerIA2(); PG.ia.cfg.provedor = v; PG.ia.cfg.ativo = true; PG.ia.salvar(); m2 = ''; render(); return true;
+      case 'iaSalvar': lerIA2(); if (UI.modal && UI.modal.tipo === 'ia') UI.modal = null; m2 = 'Salvo.'; toast('IA: ' + PG.ia.rotulo()); render(); return true;
+      case 'iaTestar': lerIA2(); m2 = 'Testando…'; render(); PG.ia.testar().then(function () { m2 = 'Funcionou: a IA respondeu.'; render(); }, function (e) { m2 = 'Falhou: ' + (e && e.message || e); render(); }); return true;
+      case 'ia': if (!PG.G) lerForm(); if (PG.G) { UI.aba = 'ajustes'; UI.modal = null; render(); window.scrollTo(0, 0); } else { UI.iaInicio = !UI.iaInicio; render(); } return true;
+      case 'perfil': UI.modal = { tipo: 'perfil', npc: v }; render(); return true;
+      case 'minArea': m.area = v; render(); return true;
+      case 'minNomear': executar('ministerio', { area: m.area, npc: v }); return true;
+    }
+    return false;
+  }
+
   // ================= ações do usuário =================
   function executar(id, arg) {
     var G = PG.G, r = PG.acoes.executar(G, id, arg);
@@ -881,7 +979,7 @@ PG.ui = (function () {
     var el = e.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, v = el.dataset.v, G = PG.G;
     if (a === 'fechar-fundo') { if (e.target === el) { UI.modal = null; render(); } return; }
-    if (cliqueExtra(a, el, v, G) || cliqueExtra2(a, el, v, G)) return;
+    if (cliqueExtra3(a, el, v, G) || cliqueExtra(a, el, v, G) || cliqueExtra2(a, el, v, G)) return;
     switch (a) {
       case 'nj': NJ[el.dataset.k] = v; lerForm();
         if (el.dataset.k === 'pais') { var d = PG.PAISES.filter(function (x) { return x.id === v; })[0]; NJ.partido = d.partidos[0].id; NJ.ideo = d.partidos[0].ideo; NJ.base = d.bases[0]; if (NJ.inicio !== 'nenhum') NJ.inicio = d.cargos.filter(function (c) { return c.tipo === 'leg_local'; })[0].id; }

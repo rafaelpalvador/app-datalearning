@@ -15,8 +15,9 @@ PG.ia = (function () {
     ollama: { nome: 'Ollama (local)', tipo: 'openai', base: 'http://localhost:11434/v1', modelo: 'llama3.1', semChave: true },
     custom: { nome: 'Outra API compatível com OpenAI', tipo: 'openai', base: '', modelo: '', semChave: true }
   };
-  var cfg = { ativo: false, provedor: 'pagina', chaves: {}, modelos: {}, bases: {}, leisNPC: true };
+  var cfg = { ativo: false, provedor: 'pagina', chaves: {}, modelos: {}, bases: {}, leisNPC: true, usos: { conversa: true, jornais: true, leis: true, repercussao: true, leisNPC: true }, limiteMes: 30 };
   try { var s = localStorage.getItem(CH); if (s) { var o = JSON.parse(s); for (var k in o) cfg[k] = o[k]; } } catch (e) { /* sem armazenamento */ }
+  cfg.usos = cfg.usos || { conversa: true, jornais: true, leis: true, repercussao: true, leisNPC: cfg.leisNPC !== false };
   function salvar() { try { localStorage.setItem(CH, JSON.stringify(cfg)); } catch (e) { /* ok */ } }
 
   var samplePromessa = null, sampleNegado = false;
@@ -40,6 +41,8 @@ PG.ia = (function () {
     if (cfg.provedor === 'custom' && !cfg.bases.custom) return false;
     return p.semChave || !!cfg.chaves[cfg.provedor];
   }
+  var ultimoErro = '', usoMes = { t: -1, n: 0 };
+  function usa(k) { return pronto() && (!cfg.usos || cfg.usos[k] !== false); }
   function rotulo() { if (!pronto()) return 'IA desligada'; var p = PROV[cfg.provedor]; return p.nome + (cfg.modelos[cfg.provedor] ? ' · ' + cfg.modelos[cfg.provedor] : ''); }
 
   var SISTEMA = 'Você é o motor narrativo de um simulador político realista chamado Mandato. Responda sempre em português (use o idioma e o estilo de cada jornal ou político quando pedido, mas o JSON é sempre válido). ' +
@@ -63,10 +66,13 @@ PG.ia = (function () {
   function json(prompt, opts) {
     opts = opts || {};
     if (!pronto()) return Promise.reject(new Error('IA desligada'));
+    var t = PG.G ? PG.G.t : 0; if (usoMes.t !== t) usoMes = { t: t, n: 0 };
+    if (cfg.limiteMes && usoMes.n >= cfg.limiteMes) return Promise.reject(new Error('Limite de ' + cfg.limiteMes + ' chamadas de IA por mês do jogo atingido (mude em Ajustes).'));
+    usoMes.n++;
     emAndamento++; avisar();
     var tarefa = fila.then(function () { return chamar(prompt, opts); });
     fila = tarefa.catch(function () { /* mantém a fila viva */ });
-    return tarefa.then(function (t) { emAndamento--; avisar(); return extrairJSON(t); }, function (e) { emAndamento--; avisar(); throw e; });
+    return tarefa.then(function (tx) { emAndamento--; avisar(); ultimoErro = ''; return extrairJSON(tx); }, function (e) { emAndamento--; ultimoErro = (e && e.message) || String(e); avisar(); throw e; });
   }
 
   function chamar(prompt, opts) {
@@ -120,6 +126,8 @@ PG.ia = (function () {
 
   function testar() { return json('Responda com {"ok": true}', { rapido: true }); }
 
-  return { PROV: PROV, cfg: cfg, salvar: salvar, pronto: pronto, rotulo: rotulo, json: json, testar: testar, aoMudar: aoMudar,
+  var SUGESTOES = { anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'], gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'], openai: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4.1'],
+    openrouter: ['google/gemini-2.5-flash', 'anthropic/claude-sonnet-4.5', 'openai/gpt-4o-mini', 'meta-llama/llama-3.3-70b-instruct'], groq: ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b'], ollama: ['llama3.1', 'qwen2.5'], custom: [] };
+  return { SUGESTOES: SUGESTOES, usa: usa, ultimoErro: function () { return ultimoErro; }, usoMes: function () { return usoMes.n; }, PROV: PROV, cfg: cfg, salvar: salvar, pronto: pronto, rotulo: rotulo, json: json, testar: testar, aoMudar: aoMudar,
     paginaDisponivel: function () { return paginaDisponivel; }, ocupada: function () { return emAndamento; } };
 })();

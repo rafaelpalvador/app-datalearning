@@ -1,8 +1,8 @@
 // Roda o motor sem interface: node politica/scripts/simular.cjs [pais] [meses] [semente]
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
-const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/motor/ia.js',
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -40,6 +40,7 @@ for (let i = 0; i < meses; i++) {
       else if (a.arg === 'org') arg = U.pick(PG.ORGS).id;
       else if (a.arg === 'pais') arg = U.pick(PG.mundo.todos(G).filter(c => c.id !== pais)).id;
       else if (a.arg === 'orcamento') { arg = {}; PG.orc.AREAS.concat(PG.orc.RECEITAS).forEach(x => { if (U.chance(0.3)) arg[x.id] = U.rint(-3,3); }); }
+      else if (a.arg === 'ministerio') { const cs = PG.elenco.candidatosMinistro(G, G.paises[pais]); arg = { area: U.pick(Object.keys(PG.AREAS)), npc: U.chance(0.2) || !cs.length ? 'tecnico' : U.pick(cs).id }; }
       else if (a.arg === 'regiao') arg = U.pick(PG.mapa.regioes(G.paises[pais])).id;
       if (['aposentar','trocar_partido','renunciar','def_delatar'].includes(a.id)) continue;
       PG.acoes.executar(G, a.id, arg);
@@ -57,6 +58,8 @@ console.log('Histórico:', p.historico.map(h => PG.carreira.cargoDef(pais, h.car
 console.log('Leis aprovadas do jogador:', p.leisAprovadas.length, '| leis em vigor:', Object.keys(c.leis).length, '| projetos:', c.projetos.length);
 console.log('Registro (10):'); p.registro.slice(0, 10).forEach(r => console.log('  ', U.data(r.t), r.txt));
 console.log('Notícias (12):'); G.noticias.slice(0, 12).forEach(n => console.log('  ', U.data(n.t), n.pais, n.txt));
+console.log('Reais ainda ativos:', c.politicos.filter(n=>n.real).map(n=>n.nome+'('+PG.elenco.idade(G,n)+')').join(', '));
+console.log('Governo:', c.gov.chefe, '| vice', c.gov.vice, '| ministros', c.gov.ministros.slice(0,4).map(m=>m.area+':'+m.nome).join(', '));
 console.log('Políticos:', c.politicos.length, 'facções:', c.faccoes.map(f=>f.nome.slice(0,20)+':'+Math.round(f.rel)).join(', '));
 console.log('Jornal (8):'); (G.jornal||[]).filter(n=>n.jogador).slice(0,8).forEach(n => console.log('  ', U.data(n.t), n.escopo, n.jornal, '|', n.manchete, '|', n.linha, n.tom));
 console.log('Promessas:', (p.promessas||[]).map(x=>x.estado).join(','), '| provas', (p.provas||[]).length, '| investigação', JSON.stringify(p.investigacao));

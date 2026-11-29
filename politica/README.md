@@ -6,6 +6,14 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.4
+
+- **Políticos reais no início:** Lula, Haddad, Hugo Motta, Alcolumbre, Tarcísio, Trump, Vance, Mike Johnson, Macron, Merz, Sánchez, Meloni, Starmer, Milei, Sheinbaum, Montenegro e outros, com seus cargos de 2025, idade, partido e funções; no Brasil, a eleição de 2026 é sorteada entre a reeleição de Lula e a vitória de Tarcísio. Titulares reais na OTAN, FMI, Banco Mundial, OMC, OMS e UE. Envelhecem e se aposentam (chance crescente depois dos 70) e são substituídos por sucessores fictícios. Por respeito a pessoas reais, o jogo nunca lhes atribui crimes, propina, delação, escândalo ou impeachment inventados.
+- **Regras de cargo:** limite de reeleição (Trump e Lula não concorrem de novo; sexenio no México), vice assume em impeachment, partidos lançam seus nomes mais fortes (governadores, vices, ministros), perfil de cada político com todas as funções e o que o cargo permite.
+- **Ministério:** como chefe de governo você nomeia e troca cada ministro (político de partido aliado, de partido de fora que pode recusar, ou técnico), com sabatina no Senado americano; o demitido guarda rancor.
+- **Impeachment e moção de censura** podem ser propostos por você como parlamentar de oposição, com as regras de cada país.
+- **Aba Ajustes:** toda a configuração da IA (provedor, chave, modelo com sugestões, o que a IA faz, limite de chamadas por mês, teste e último erro) e as opções do jogo. A IA também pode ser configurada na tela inicial.
+
 ## Novidades da v0.3
 
 - **Mapa eleitoral:** a eleição presidencial é apurada região por região. EUA com os 50 estados e DC, os delegados reais do Colégio Eleitoral e a inclinação de 2024 (dá para vencer perdendo no voto popular). Brasil com as 27 UFs, o peso no eleitorado e o 2º turno de 2022. Demais países por região. Na campanha, você escolhe onde fazer comício; estados-pêndulo aparecem tracejados. Há também o mapa da eleição legislativa.

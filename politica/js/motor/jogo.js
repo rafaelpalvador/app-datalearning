@@ -7,6 +7,7 @@ PG.jogo = (function () {
     var G = PG.mundo.criar(seed);
     PG.carreira.novoJogador(G, opts);
     PG.bast.iniciar(G, G.paises[opts.pais]);
+    PG.elenco.aplicar(G, G.paises[opts.pais]);
     PG.mundo.noticia(G, opts.pais, 'Janeiro de 2027. ' + (G.paises[opts.pais].cenario || '') + ' Começa a carreira de ' + opts.nome + '.', 'jogador');
     return G;
   }
@@ -19,8 +20,9 @@ PG.jogo = (function () {
     G.t++;
     PG.carreira.mes(G);
     PG.bast.mes(G);
+    PG.elenco.mes(G);
     var c = G.paises[p.pais];
-    if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c)) PG.leisCustom.leiDoGoverno(G, c);
+    if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c) && PG.ia.usa('leisNPC')) PG.leisCustom.leiDoGoverno(G, c);
     var resumo = { t: G.t, pop: p.pop - antes.pop, prest: p.prest - antes.prest, fama: p.fama - antes.fama, mudouCargo: antes.cargos !== PG.carreira.tituloAtual(p) };
     G.ultimoResumo = resumo;
     return resumo;

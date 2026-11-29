@@ -58,7 +58,7 @@ PG.leisCustom = (function () {
     var pol = { id: 'c' + U.uid('l'), custom: true, nome: String(f.titulo || 'Lei sem título').slice(0, 90), area: f.area || 'governo', pos: base.pos, ef: base.ef, gr: base.gr,
       desc: String(f.texto || '').slice(0, 1200), exemplo: 'Proposta original de ' + autor, iniciativa: f.executivo ? 'executivo' : null, pec: f.constitucional ? [c.id] : null, autor: autor, criada: G.t, instrumento: f.instrumento, analise: null };
     registrar(G, pol);
-    if (!PG.ia.pronto()) return Promise.resolve(pol);
+    if (!PG.ia.usa('leis')) return Promise.resolve(pol);
     var prompt = 'CONTEXTO: ' + PG.bast.contextoPais(G, c) + '\n\nUm parlamentar redigiu este projeto de lei.\nTÍTULO: ' + pol.nome + '\nTEXTO: ' + (f.texto || '(sem texto)') + '\nINSTRUMENTO declarado: ' + INSTR[f.instrumento].nome + ', intensidade ' + f.intensidade + '/3, custo fiscal declarado ' + (f.custo || 0) + '% do PIB.' +
       '\nBeneficiados declarados: ' + (f.ganha || []).join(', ') + '. Prejudicados: ' + (f.perde || []).join(', ') +
       '\n\nAnalise como um consultor legislativo e um economista do país fariam: efeitos realistas de longo prazo, posição ideológica, reação dos grupos e se exige emenda constitucional em ' + c.def.nome + '. Não exagere efeitos de leis pequenas.' +
@@ -82,7 +82,7 @@ PG.leisCustom = (function () {
 
   // IA inventa uma lei que o governo NPC proporia agora
   function leiDoGoverno(G, c) {
-    if (!PG.ia.pronto() || !PG.ia.cfg.leisNPC) return Promise.resolve(null);
+    if (!PG.ia.usa('leisNPC')) return Promise.resolve(null);
     var lid = PG.mundo.partidoChefe(c);
     var ideo = U.byId(PG.IDEOLOGIAS, lid.ideo);
     var vigentes = Object.keys(c.leis).map(function (id) { return PG.eco.POL[id] ? PG.eco.POL[id].nome : id; }).join('; ');

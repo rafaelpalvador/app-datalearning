@@ -9,7 +9,7 @@ PG.bast = (function () {
     var fis = partido.ideo === 'centrao';
     var n = { id: U.uid('np'), nome: U.nome(c.def.lang), partido: partido.id, cargo: cargo, casa: casa || 'camara', faccao: null, influencia: Math.max(1, Math.round(influencia)),
       ganancia: U.clamp(U.rand() * 0.8 + (fis ? 0.25 : 0), 0, 1), lealdade: U.clamp(0.35 + U.rand() * 0.6, 0, 1), ambicao: U.rand(),
-      pos: { e: partido.pos.e + U.gauss() * 10, s: partido.pos.s + U.gauss() * 10, a: partido.pos.a, g: partido.pos.g }, rel: 0, rancor: 0, deve: 0, credor: 0, recebeu: false, investigado: false, memoria: [] };
+      pos: { e: partido.pos.e + U.gauss() * 10, s: partido.pos.s + U.gauss() * 10, a: partido.pos.a, g: partido.pos.g }, rel: 0, rancor: 0, deve: 0, credor: 0, recebeu: false, investigado: false, memoria: [], nasc: U.ano(PG.G ? PG.G.t : 0) - U.rint(38, 72) };
     if (extra) for (var k in extra) n[k] = extra[k];
     return n;
   }
@@ -164,6 +164,7 @@ PG.bast = (function () {
     var need = resistencia(G, p, n, bill, sentido, c);
     lembrar(G, n, 'Negociação' + (bill ? ' sobre "' + PG.leg.nomeProjeto(bill) + '"' : '') + ': ofertas ' + ofertas.map(function (k) { return OFERTAS[k].nome.toLowerCase(); }).join(', '), 0);
     // corruptível honesto denuncia
+    if (ilegal && n.real) { n.rel -= 10; return { ok: false, msg: n.nome + ' recusou na hora e encerrou a conversa. (Pessoas reais nunca aceitam ilegalidades no jogo.)' }; }
     if (ilegal && n.ganancia < 0.35) {
       n.rel -= 35; n.rancor += 50;
       if (U.chance(0.45)) {
@@ -320,7 +321,7 @@ PG.bast = (function () {
     (c.faccoes || []).forEach(function (f) { f.rel = U.clamp(f.rel * 0.99, -100, 100); });
     // escândalos de NPCs (os gananciosos caem mais) e delações
     if (U.chance(0.05)) {
-      var alvo = c.politicos.slice().sort(function (a, b) { return b.ganancia - a.ganancia + U.gauss() * 0.3; })[0];
+      var alvo = c.politicos.filter(function (x) { return !x.real; }).sort(function (a, b) { return b.ganancia - a.ganancia + U.gauss() * 0.3; })[0];
       if (alvo && !alvo.investigado) {
         alvo.investigado = G.t;
         var op = 'Operação ' + U.pick(PG.NOMES_OPERACAO);
@@ -430,7 +431,7 @@ PG.bast = (function () {
     if ((G.recados || []).filter(function (r) { return !r.resolvido; }).length >= 4 || !U.chance(0.55)) return;
     var opcoes = [];
     var poder = temPoder(G, p);
-    var fis = c.politicos.filter(function (n) { return n.ganancia > 0.55; });
+    var fis = c.politicos.filter(function (n) { return n.ganancia > 0.55 && !n.real; });
     var aberto = c.projetos.filter(function (b) { return b.estado === 'tramitando'; });
     var vota = !!K().casaDoJogador(p);
     if (poder && fis.length) opcoes.push('pedido_cargo');
@@ -520,10 +521,11 @@ PG.bast = (function () {
       var al = PG.leg.alinhamento(PG.leg.polDe(b).pos, n.pos, b.revogar);
       return '- id ' + b.id + ': "' + PG.leg.nomeProjeto(b) + '" (autor ' + b.autor.nome + ', votação ' + U.data(b.proxVotacao) + '; ' + n.nome + ' é ' + (al > 0.2 ? 'a favor' : al < -0.2 ? 'contra' : 'indiferente') + ' por convicção)';
     }).join('\n');
-    var ofertas = ofertasDisponiveis(G, p, true).map(function (k) { return k + ' (' + OFERTAS[k].nome + ')'; }).join('; ');
+    var ofertas = ofertasDisponiveis(G, p, true).filter(function (k) { return !(n.real && OFERTAS[k].ilegal); }).map(function (k) { return k + ' (' + OFERTAS[k].nome + ')'; }).join('; ');
     var perfil = n.nome + ', ' + n.cargo + ', partido ' + sigla(c, n.partido) + ' (' + U.byId(PG.IDEOLOGIAS, U.byId(c.partidos, n.partido).ideo).nome + ')' + (f ? ', coordena/integra: ' + f.nome + ' (' + f.desc + ')' : '') +
       '. Controla cerca de ' + n.influencia + ' votos. Traços (0 a 1): ganância ' + n.ganancia.toFixed(2) + ', lealdade ' + n.lealdade.toFixed(2) + ', ambição ' + n.ambicao.toFixed(2) +
       '. Relação com o jogador: ' + Math.round(n.rel) + ' (−100 a 100), rancor ' + Math.round(n.rancor) + ', favores que deve ao jogador: ' + n.deve + (n.investigado ? '. Está sendo investigado(a).' : '') +
+      (n.real ? '. ATENÇÃO: é uma pessoa real retratada num jogo de ficção. Mantenha as posições públicas conhecidas dela, sem caricatura, sem difamação; ela nunca aceita nem propõe nada ilegal e nunca "denuncia" o jogador' : '') +
       '. Memória: ' + (n.memoria.slice(0, 5).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') || 'nenhum contato anterior') + '.';
     var conversa = historico.slice(-8).map(function (h) { return (h.de === 'jogador' ? p.nome : n.nome) + ': ' + h.txt; }).join('\n');
     var prompt = 'CONTEXTO: ' + contextoPais(G, c) + '\n\nVOCÊ INTERPRETA: ' + perfil + '\n\nPROJETOS EM TRAMITAÇÃO:\n' + (projetos || 'nenhum') +
@@ -532,11 +534,12 @@ PG.bast = (function () {
       '\n\nResponda como ' + n.nome + ' falaria de verdade (bastidores, linguagem de político do país, sem moralismo, coerente com os traços). Ele(a) defende seus interesses, pode pedir contrapartidas, blefar, recusar, ameaçar ou aceitar. ' +
       'Só feche acordo se fizer sentido para ele(a). Se o jogador propuser algo ilegal e ele(a) tiver ganância baixa, recuse e pode denunciar.\n' +
       'JSON: {"fala": "resposta em 1 a 4 frases", "acordo": null ou {"projeto": "id do projeto ou null", "sentido": "favor" ou "contra", "ofertas_do_jogador": ["chaves da lista acima que o jogador ofereceu e ele aceitou"]}, "aceitou": true/false, "relacao": número de -15 a 15, "denuncia": true/false, "pedido": "o que ele(a) quer em troca, se pediu, ou null"}';
+    if (!PG.ia.usa('conversa')) return Promise.reject(new Error('Conversas com IA desligadas em Ajustes.'));
     return PG.ia.json(prompt).then(function (r) {
       var out = { fala: String(r.fala || '...').slice(0, 700), pedido: r.pedido || null, acordo: false };
       n.rel = U.clamp(n.rel + U.clamp(+r.relacao || 0, -15, 15), -100, 100);
       lembrar(G, n, 'Conversa: "' + mensagem.slice(0, 60) + '"', U.clamp(+r.relacao || 0, -15, 15));
-      if (r.denuncia) { n.rancor += 40; denuncia(G, n, n.nome + ' (' + sigla(c, n.partido) + ') diz ter recebido proposta indecorosa de ' + p.nome + '.'); out.denuncia = true; }
+      if (r.denuncia && !n.real) { n.rancor += 40; denuncia(G, n, n.nome + ' (' + sigla(c, n.partido) + ') diz ter recebido proposta indecorosa de ' + p.nome + '.'); out.denuncia = true; }
       if (r.aceitou && r.acordo) {
         var disp = ofertasDisponiveis(G, p, true);
         var ofs = (r.acordo.ofertas_do_jogador || []).filter(function (k) { return disp.indexOf(k) >= 0; });
@@ -559,7 +562,7 @@ PG.bast = (function () {
     var itens = PG.imprensa.cobrir(G, { pais: c.id, alcance: opts.alcance || alc, regiao: reg, txt: fato, jogador: true, pos: opts.pos || p.pos, valencia: opts.valencia || 0, paisNome: c.def.nome });
     var falas = procedimentoFalas(G, c, opts.pol, opts.revogar);
     G.falas = (falas.concat(G.falas || [])).slice(0, 40);
-    if (!PG.ia.pronto()) return;
+    if (!PG.ia.usa('repercussao') && !PG.ia.usa('jornais')) return;
     var npcs = c.politicos.slice().sort(function (a, b) { return b.influencia - a.influencia; }).slice(0, 8).map(function (n) { return n.id + ': ' + n.nome + ' (' + sigla(c, n.partido) + ', ' + n.cargo + ', relação ' + Math.round(n.rel) + ')'; }).join('\n');
     var jornais = itens.slice(0, 6).map(function (x, i) { return i + '. ' + x.jornal + ' (' + (x.lean < -0.3 ? 'esquerda' : x.lean > 0.3 ? 'direita' : 'centro') + ', ' + x.escopo + ')'; }).join('\n');
     var grupos = PG.GRUPOS.map(function (g) { return g.id + ' = ' + g.nome; }).join('; ');
@@ -567,8 +570,9 @@ PG.bast = (function () {
       '\n\nComo o mundo político e a sociedade reagem a isso, de forma realista e específica (nada genérico)?\nPOLÍTICOS (use os ids):\n' + npcs + '\nJORNAIS QUE COBREM (use os índices; ' + (jornais ? '' : 'nenhum, deixe a lista vazia') + '):\n' + jornais + '\nGRUPOS: ' + grupos +
       '\n\nJSON: {"manchetes":[{"i":0,"manchete":"até 14 palavras, no idioma do jornal","linha":"até 25 palavras","tom":-2 a 2}], "declaracoes":[{"npc":"id","fala":"frase curta entre aspas, como político real falaria"}] (3 a 5), "grupos":{"id_do_grupo": -10 a 10}, "mercado": -10 a 10, "opiniao": -5 a 5, "relacoes":{"id_npc": -15 a 15}, "desdobramento": "um fato concreto que acontece por causa disso, ou null"}';
     PG.ia.json(prompt).then(function (r) {
-      (r.manchetes || []).forEach(function (x) { var it = itens[+x.i]; if (!it) return; if (x.manchete) it.manchete = String(x.manchete).slice(0, 180); if (x.linha) it.linha = String(x.linha).slice(0, 260); if (x.tom != null) it.tom = U.clamp(+x.tom || 0, -2, 2); it.ia = true; });
+      if (PG.ia.usa('jornais')) (r.manchetes || []).forEach(function (x) { var it = itens[+x.i]; if (!it) return; if (x.manchete) it.manchete = String(x.manchete).slice(0, 180); if (x.linha) it.linha = String(x.linha).slice(0, 260); if (x.tom != null) it.tom = U.clamp(+x.tom || 0, -2, 2); it.ia = true; });
       var novas = (r.declaracoes || []).slice(0, 6).map(function (d) { var n = U.byId(c.politicos, String(d.npc)); return n ? { t: G.t, npc: n.id, nome: n.nome, partido: sigla(c, n.partido), fala: String(d.fala || '').slice(0, 300), ia: true } : null; }).filter(Boolean);
+      if (!PG.ia.usa('repercussao')) { if (PG.ui) PG.ui.render(); return; }
       G.falas = (novas.concat(G.falas || [])).slice(0, 40);
       for (var g in (r.grupos || {})) if (p.grupos[g] != null) p.grupos[g] += U.clamp(+r.grupos[g] || 0, -10, 10);
       if (r.mercado) c.confExtra = (c.confExtra || 0) + U.clamp(+r.mercado || 0, -10, 10);
@@ -594,7 +598,7 @@ PG.bast = (function () {
     if (!c.politicos) return;
     // quem perdeu a cadeira sai; novos líderes entram
     var ord = c.partidos.slice().sort(function (a, b) { return b.cad - a.cad; });
-    c.politicos = c.politicos.filter(function (n) { var p = U.byId(c.partidos, n.partido); return n.liderFaccao || n.articulador || n.presidente || (p && p.cad > 0 && U.chance(0.75)); });
+    c.politicos = c.politicos.filter(function (n) { var p = U.byId(c.partidos, n.partido); return n.real || n.liderFaccao || n.articulador || n.presidente || (p && p.cad > 0 && U.chance(0.75)); });
     ord.forEach(function (p) {
       if (p.cad >= 3 && !c.politicos.some(function (n) { return n.liderBancada && n.partido === p.id && n.casa === 'camara'; })) c.politicos.push(npcNovo(G, c, p, 'Líder do ' + p.sigla + ' na ' + c.def.camara.nome, 'camara', p.cad * 0.45, { liderBancada: true }));
     });
@@ -602,6 +606,6 @@ PG.bast = (function () {
     relacoesIniciais(G, c);
   }
 
-  return { iniciar: iniciar, esperado: esperado, probFaccao: probFaccao, OFERTAS: OFERTAS, ofertasDisponiveis: ofertasDisponiveis, negociar: negociar, aposVoto: aposVoto, mes: mes,
+  return { relacoesIniciais: relacoesIniciais, lembrar: lembrar, iniciar: iniciar, esperado: esperado, probFaccao: probFaccao, OFERTAS: OFERTAS, ofertasDisponiveis: ofertasDisponiveis, negociar: negociar, aposVoto: aposVoto, mes: mes,
     responderRecado: responderRecado, defesa: defesa, conversar: conversar, repercussao: repercussao, membros: membros, abrirInvestigacao: abrirInvestigacao, atualizaAposEleicao: atualizaAposEleicao, sigla: sigla, contextoPais: contextoPais, temPoder: temPoder };
 })();

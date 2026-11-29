@@ -119,6 +119,8 @@ PG.eleicoes = (function () {
     // posse
     var chefeAmbos = cargo.tipo === 'chefe_ambos';
     if (chefeAmbos) {
+      c.gov.mandatosSeguidos = venc.nome === c.gov.chefe ? (c.gov.mandatosSeguidos || 1) + 1 : 1;
+      if (venc.nome !== c.gov.chefe) c.gov.vice = U.nome(c.def.lang);
       c.gov.chefe = venc.nome; c.gov.chefeEstado = venc.nome; c.gov.chefePartido = venc.partido; c.gov.desde = G.t;
       c.aprov = 52; c.pedidoImpeachment = false;
       PG.mundo.coalizaoPresidencial(G, c, venc.partido);
@@ -173,7 +175,7 @@ PG.eleicoes = (function () {
       var gov = c.gov.chefePartido === p.id;
       if (gov) forca *= 0.7 + c.aprov / 75;
       var jogador = temJogador && p.id === j.partido;
-      var nome = jogador ? j.nome : (gov && c.gov.chefe && c.gov.chefe !== (j && j.nome) && U.chance(0.6) ? c.gov.chefe : p.lider);
+      var nome = jogador ? j.nome : PG.elenco.candidatoPartido(G, c, p, cargo);
       if (!jogador && j && nome === j.nome) nome = U.nome(c.def.lang);
       if (jogador) forca = forcaJogador(G, j, c, p, forca);
       usados[p.id] = true;

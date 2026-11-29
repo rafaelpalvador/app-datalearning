@@ -59,7 +59,8 @@ PG.mundo = (function () {
       G.orgs[o.id] = { titular: U.nome(origem.def.lang), pais: origem.id, ate: U.rint(4, o.mandato), jogador: false, candidatos: [] };
     });
     G.orgs.onu.ate = 0; // novo Secretário-Geral toma posse em 1º de janeiro de 2027
-    for (var k in G.paises) { figurasIniciais(G, G.paises[k]); PG.bast.iniciar(G, G.paises[k]); }
+    for (var k in G.paises) { figurasIniciais(G, G.paises[k]); PG.bast.iniciar(G, G.paises[k]); PG.elenco.aplicar(G, G.paises[k]); }
+    PG.elenco.orgsReais(G);
     // aquece a economia para criar histórico
     for (var i = 0; i < 6; i++) PG.eco.mes(G);
     return G;
@@ -81,10 +82,11 @@ PG.mundo = (function () {
       if (id === 'br') {
         // Cenário de outubro de 2026: a eleição é sorteada a cada novo jogo
         var esquerda = U.chance(0.5);
-        ini = esquerda ? { coal: ['pt', 'psd', 'mdb', 'psb', 'pdt', 'psol', 'pcdob', 'pv', 'rede', 'avante', 'solid'] } : { coal: ['pl', 'pp', 'uniao', 'rep', 'psd', 'pode', 'novo', 'prd', 'mdb'] };
-        c.cenario = esquerda ? 'Em 2026, a frente liderada pelo PT venceu a eleição presidencial.' : 'Em 2026, a coalizão liderada pelo PL venceu a eleição presidencial.';
+        ini = esquerda ? { coal: ['pt', 'psd', 'mdb', 'psb', 'pdt', 'psol', 'pcdob', 'pv', 'rede', 'avante', 'solid'] } : { coal: ['rep', 'pl', 'pp', 'uniao', 'psd', 'pode', 'novo', 'prd', 'mdb'] };
+        c.cenarioId = esquerda ? 'cenarioPT' : 'cenarioDireita';
+        c.cenario = esquerda ? 'Cenário simulado: em 2026, Lula (PT) foi reeleito.' : 'Cenário simulado: em 2026, Tarcísio de Freitas (Republicanos) venceu com o apoio do PL.';
         // Câmara eleita em 2026: pequeno ajuste a favor do bloco vencedor
-        c.partidos.forEach(function (p) { if (ini.coal[0] === p.id) p.cad += 8; else if ((esquerda ? 'pl' : 'pt') === p.id) p.cad -= 8; });
+        c.partidos.forEach(function (p) { if ((esquerda ? 'pt' : 'pl') === p.id) p.cad += 8; else if ((esquerda ? 'pl' : 'pt') === p.id) p.cad -= 8; });
       }
       if (id === 'us') {
         var demGanho = U.rint(4, 16);
@@ -133,6 +135,7 @@ PG.mundo = (function () {
     });
   }
 
+  function ehReal(c, nome) { return !!nome && ((c.politicos || []).some(function (n) { return n.real && n.nome === nome; }) || (PG.POLITICOS_REAIS[c.id] || []).some(function (x) { return x[0] === nome; })); }
   function partidoChefe(c) {
     if (!c.detalhado || !c.gov) return null;
     return U.byId(c.partidos, c.gov.chefePartido);
@@ -387,6 +390,7 @@ PG.mundo = (function () {
       } else if (r < 0.85) {
         // troca de liderança partidária
         var pp = U.pick(c.partidos.slice(0, 8));
+        if (ehReal(c, pp.lider) && U.chance(0.8)) return;
         if (!(G.jogador && G.jogador.pais === c.id && G.jogador.partido === pp.id && G.jogador.lider)) {
           pp.lider = U.nome(c.def.lang);
           noticia(G, c.id, pp.sigla + ' elege nova liderança: ' + pp.lider + '.', 'npc');
@@ -400,12 +404,16 @@ PG.mundo = (function () {
     // escândalo no governo
     if (U.chance(0.012)) {
       c.aprovExtra = (c.aprovExtra || 0) - 8;
-      noticia(G, c.id, 'Escândalo: ministro(a) de ' + PG.AREAS[U.pick(Object.keys(PG.AREAS))] + ' é acusado(a) de desvio de verbas e pede demissão.', 'governo');
+      var fict = (c.gov.ministros || []).filter(function (m) { return !m.real && !m.jogador && !ehReal(c, m.nome); });
+      if (!fict.length) return;
+      var mm = U.pick(fict), novo = U.nome(c.def.lang);
+      noticia(G, c.id, 'Escândalo: ' + mm.nome + ', ministro(a) de ' + PG.AREAS[mm.area] + ', é acusado(a) de desvio de verbas e pede demissão. ' + novo + ' assume.', 'governo');
+      mm.nome = novo;
       if (c.def.sistema === 'presidencial' && c.aprov < 20 && U.chance(0.3)) c.pedidoImpeachment = true;
     }
     // impeachment de presidente NPC
-    if (c.pedidoImpeachment && c.def.sistema === 'presidencial' && !PG.carreira.ehChefeGoverno(G.jogador, c) && c.aprov < 16 && U.chance(0.04)) {
-      var vice = U.nome(c.def.lang);
+    if (c.pedidoImpeachment && c.def.sistema === 'presidencial' && !PG.carreira.ehChefeGoverno(G.jogador, c) && !ehReal(c, c.gov.chefe) && c.aprov < 16 && U.chance(0.04)) {
+      var vice = c.gov.vice || U.nome(c.def.lang); c.gov.vice = null;
       noticia(G, c.id, 'Impeachment: o Senado condena ' + c.gov.chefe + ', que perde o cargo. ' + vice + ' (vice) assume.', 'governo');
       c.gov.chefe = vice; c.gov.chefeEstado = vice; c.gov.desde = G.t; c.aprov = 40; c.pedidoImpeachment = false;
     }
@@ -429,7 +437,7 @@ PG.mundo = (function () {
     orgsMes(G);
   }
 
-  return { criar: criar, anexarTodos: anexarTodos, todos: todos, pais: pais, partidoChefe: partidoChefe, oposicaoPrincipal: oposicaoPrincipal, cadeirasCoal: cadeirasCoal,
+  return { ehReal: ehReal, criar: criar, anexarTodos: anexarTodos, todos: todos, pais: pais, partidoChefe: partidoChefe, oposicaoPrincipal: oposicaoPrincipal, cadeirasCoal: cadeirasCoal,
     noticia: noticia, reacaoLei: reacaoLei, reacaoLeiUE: reacaoLeiUE, revisaoJudicial: revisaoJudicial, guerraComercial: guerraComercial,
     membrosUE: membrosUE, formaGoverno: formaGoverno, coalizaoPresidencial: coalizaoPresidencial, montaMinisterio: montaMinisterio, afinidade: afinidade, posGov: posGov, mes: mes, IDEO: IDEO };
 })();
