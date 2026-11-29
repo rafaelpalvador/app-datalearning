@@ -269,18 +269,12 @@ PG.acoes = (function () {
         PG.mundo.noticia(G, c.id, pa.sigla + ' entra no governo e ganha ministérios.', 'governo');
         return pa.sigla + ' entra no governo. Base: ' + PG.mundo.cadeirasCoal(c) + ' de ' + c.def.camara.total + ' cadeiras.';
       } },
-    { id: 'orcamento', grupo: 'Chefia do governo', nome: 'Enviar o orçamento anual', pa: 2, arg: 'orcamento', desc: 'Obrigação legal todo ano. Define o tamanho do gasto: expansão aquece a economia e o déficit; contenção faz o contrário.',
+    { id: 'orcamento', grupo: 'Chefia do governo', nome: 'Montar e enviar o orçamento anual', pa: 2, arg: 'orcamento', desc: 'Obrigação legal todo ano. Você define o gasto de cada área e o peso de cada imposto; o Parlamento vota.',
       quem: function (G, p) { return T(p, ['chefe_gov', 'chefe_ambos']) && p.orcamentoAno !== U.ano(G.t); },
-      exec: function (G, p, nivel) {
-        var c = pais(G), n = +nivel;
-        c.orcamento = n * 0.8; p.orcamentoAno = U.ano(G.t);
-        var gr = n > 0 ? { serv: 6, pobres: 4, merc: -8 } : n < 0 ? { merc: 8, serv: -6, pobres: -4 } : {};
-        K().aplicaEf(G, p, { grupos: gr }, true);
-        if (n !== 0) c.confExtra = (c.confExtra || 0) - n * 5;
-        PG.mundo.noticia(G, c.id, 'Governo envia orçamento de ' + (U.ano(G.t) + 1) + (n > 0 ? ' com aumento de gastos.' : n < 0 ? ' com contenção de despesas.' : ' sem grandes mudanças.'), 'governo');
-        K().conquista(G, p, 'orcamento', 'Primeiro orçamento');
-        return 'Orçamento enviado e aprovado com ajustes.';
-      } },
+      exec: function (G, p, valores) { var r = PG.orc.enviar(G, valores || {}); return r.erro ? r : r.msg; } },
+    { id: 'campanha_regional', grupo: 'Campanha', nome: 'Fazer campanha numa região', pa: 1, custo: 40, arg: 'regiao', desc: 'Comícios, carreatas e tempo de TV concentrados num estado ou região. Decisivo nos estados-pêndulo.',
+      quem: function (G, p) { if (!campanhaAberta(G, p)) return false; var d = K().cargoDef(p.pais, p.candidatura.cargo); return (d.tipo === 'chefe_ambos' || d.tipo === 'chefe_estado') && !!PG.mapa.regioes(pais(G)); },
+      exec: function (G, p, reg) { p.campRegiao = p.campRegiao || {}; p.campRegiao[reg] = Math.min(60, (p.campRegiao[reg] || 0) + 12); p.fama += 1; var r = PG.mapa.regioes(pais(G)).filter(function (x) { return x.id === reg; })[0]; return 'Campanha em ' + r.nome + ': presença ' + p.campRegiao[reg] + '/60.'; } },
     { id: 'pronunciamento', grupo: 'Chefia do governo', nome: 'Pronunciamento em cadeia nacional', pa: 1, desc: 'Fala à nação em rádio e TV.',
       quem: function (G, p) { return T(p, ['chefe_gov', 'chefe_ambos', 'chefe_estado']); },
       exec: function (G, p) { var c = pais(G), d = U.rint(-2, 4) + (p.rep > 60 ? 1 : 0); c.aprovExtra = (c.aprovExtra || 0) + d; p.fama += 2; K().limites(p); return d >= 0 ? 'Boa repercussão (+' + d + ' na aprovação).' : 'Panelaço durante a fala (' + d + ' na aprovação).'; } },

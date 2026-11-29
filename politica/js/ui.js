@@ -204,7 +204,7 @@ PG.ui = (function () {
     if (K.tem(p, 'eurodeputado')) L.push({ s: '', tag: 'PE', txt: 'Votar a legislação europeia. Eurodeputados não propõem leis: pedem à Comissão.', ir: 'plenario' });
     K.papeis(p).forEach(function (r) { var d = K.cargoDef(p.pais, r.cargo); if (d.tipo === 'org') { var o = U.byId(PG.ORGS, d.org); L.push({ s: '', tag: o.sigla, txt: o.funcao }); } });
     if (!p.mandato && !p.funcao) L.push({ s: '', tag: 'sem cargo', txt: 'Sem mandato, você cresce pela militância e pela imagem pública até a próxima eleição.' });
-    if (p.candidatura) L.push({ s: p.candidatura.t - G.t <= 3 ? 'pend' : '', tag: 'campanha', txt: 'Eleição para ' + K.cargoDef(p.pais, p.candidatura.cargo).titulo + ' em ' + U.dataLonga(p.candidatura.t) + '. Campanha nos últimos 3 meses.' });
+    if (p.candidatura) L.push({ s: p.candidatura.t - G.t <= 3 ? 'pend' : '', tag: 'campanha', txt: 'Eleição para ' + K.cargoDef(p.pais, p.candidatura.cargo).titulo + ' em ' + U.dataLonga(p.candidatura.t) + '. Campanha nos últimos 3 meses.', ir: PG.mapa.regioes(c) ? 'carreira' : null });
     return L;
   }
 
@@ -419,6 +419,7 @@ PG.ui = (function () {
       else if (cg.acesso === 'nomeacao' || cg.acesso === 'interna' || cg.acesso === 'indicacao') extra = '<span class="small muted">Prestígio mínimo ' + cg.prest + '. Peça pela ação "Pleitear nomeação".</span>';
       return (foi ? '<span class="pill good">já exerceu</span> ' : '') + '<span class="pill">' + acc + '</span> ' + extra;
     }
+    h += secaoMapa(G);
     var nac = d.cargos.filter(function (x) { return x.tipo.indexOf('eu_') !== 0; }).sort(function (a, b) { return a.nivel - b.nivel; });
     h += '<section class="stack"><div class="row between"><h2>Caminho até o topo em ' + esc(d.nome) + '</h2><span class="small muted">' + { presidencial: 'Presidencialismo', parlamentar: 'Parlamentarismo', semipresidencial: 'Semipresidencialismo' }[d.sistema] + '</span></div><div class="escada">' +
       nac.map(function (cg) { var cls = K.tem(p, cg.id) ? 'atual' : p.historico.some(function (x) { return x.cargo === cg.id; }) ? 'feito' : ''; return '<div class="degrau ' + cls + '"><span class="nv">' + cg.nivel + '</span><div class="stack" style="gap:2px"><b>' + esc(cg.titulo) + '</b><span class="tiny muted">' + (cg.mandato ? 'mandato de ' + cg.mandato / 12 + ' anos' : 'sem mandato fixo') + (cg.limite ? ' · até ' + cg.limite + ' mandato(s) seguido(s)' : '') + '</span></div><div class="row">' + status(cg) + '</div></div>'; }).join('') + '</div></section>';
@@ -470,6 +471,8 @@ PG.ui = (function () {
   // ================= modais =================
   function abrirAcao(id) {
     var G = PG.G, a = U.byId(PG.acoes.LISTA, id);
+    if (id === 'orcamento') { var cO = G.paises[G.jogador.pais]; UI.modal = { tipo: 'orc', valores: Object.assign({}, cO.orcAreas || {}) }; render(); return; }
+    if (id === 'bastidores') { UI.aba = 'bastidores'; render(); window.scrollTo(0, 0); return; }
     if (!a.arg) { executar(id, null); return; }
     UI.modal = { tipo: 'arg', acao: id, passo: 1 };
     render();
@@ -479,6 +482,7 @@ PG.ui = (function () {
     var m = UI.modal, p = G.jogador, c = G.paises[p.pais];
     if (m.tipo === 'resumo') return resumoHTML(G, m);
     if (m.tipo === 'neg') return modalNegociar(G, m);
+    if (m.tipo === 'orc') return modalOrc(G, m);
     if (m.tipo === 'conversa') return modalConversa(G, m);
     if (m.tipo === 'lei') return modalLei(G, m);
     if (m.tipo === 'ia') return modalIA(G);
@@ -514,6 +518,7 @@ PG.ui = (function () {
       case 'org': corpo = PG.ORGS.map(function (o) { var e = K.podeOrg(G, p, o); return op(o.id, esc(o.cargo), e ? esc(e) : 'Vaga em ' + U.dataLonga(G.orgs[o.id].ate), !!e); }).join(''); break;
       case 'pais': corpo = PG.mundo.todos(G).filter(function (x) { return x.id !== p.pais; }).map(function (x) { var r = Math.round(x.rel[p.pais] || 0); return op(x.id, x.def.bandeira + ' ' + esc(x.def.nome), 'Governo: ' + esc(x.detalhado ? PG.mundo.partidoChefe(x).sigla : x.gov.partido) + (x.eco.conf < 45 ? ' · confiança do mercado ' + Math.round(x.eco.conf) : ''), false, '<span class="pill ' + (r > 30 ? 'good' : r < 0 ? 'bad' : '') + '">relação ' + r + '</span>'); }).join(''); break;
       case 'orcamento': corpo = op('1', 'Expansão de gastos', 'Investimento e programas sociais; aquece a economia, aumenta o déficit e desagrada o mercado.') + op('0', 'Orçamento neutro', 'Mantém o tamanho do gasto.') + op('-1', 'Contenção de despesas', 'Corta gastos; esfria a economia e reduz o déficit.'); break;
+      case 'regiao': corpo = PG.mapa.regioes(c).map(function (r) { return op(r.id, esc(r.nome), (r.ev ? r.ev + ' delegados · ' : 'peso ' + r.peso + '% · ') + 'sua presença: ' + ((p.campRegiao && p.campRegiao[r.id]) || 0)); }).join(''); break;
       case 'local': corpo = PG.PROJETOS_LOCAIS.map(function (x) { var feito = p.local && p.local.projetos[x.id] != null; return op(x.id, esc(x.nome), 'Custo ' + x.custo + ' · caixa atual ' + U.fmt(p.local ? p.local.caixa : 0, 0) + ' · ex.: ' + esc(x.exemplo), feito, feito ? '<span class="pill good">feito</span>' : ''); }).join(''); break;
       case 'projeto': corpo = c.projetos.filter(function (b) { return b.estado === 'tramitando'; }).map(function (b) { return op(b.id, esc(PG.leg.nomeProjeto(b)), 'Votação em ' + U.data(b.proxVotacao) + ' · autor: ' + esc(b.autor.nome)); }).join('') || '<p class="empty">Nenhum projeto em tramitação.</p>'; break;
       case 'projeto_ue': corpo = G.ue.projetos.filter(function (b) { return b.estado === 'tramitando'; }).map(function (b) { return op(b.id, esc(PG.eco.POLUE[b.pol].nome), 'Etapa: ' + (b.etapa ? 'Conselho' : 'Parlamento Europeu')); }).join('') || '<p class="empty">Nada em tramitação na UE.</p>'; break;
@@ -563,6 +568,7 @@ PG.ui = (function () {
     function d(v, l) { return '<span class="pill ' + (v > 0.4 ? 'good' : v < -0.4 ? 'bad' : '') + '">' + l + ' ' + U.sinal(v, 1) + '</span>'; }
     return '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="Resumo do mês"><div class="modal-h"><div class="stack" style="gap:2px"><span class="eyebrow">Fim de ' + U.MESES_LONGOS[U.mes(G.t - 1)] + ' de ' + U.ano(G.t - 1) + '</span><h3>O que aconteceu</h3></div></div><div class="modal-b"><div class="row">' + d(r.pop, 'popularidade') + d(r.prest, 'prestígio') + d(r.fama, 'notoriedade') + '</div>' +
       (r.mudouCargo ? '<p><b>Mudança na sua situação:</b> ' + esc(K.tituloAtual(p)) + '</p>' : '') +
+      (function () { var cc = G.paises[p.pais], up = cc.ultimaPres; return up && up.t === G.t - 1 && (up.mapa2 || up.mapa) ? '<b class="small">Resultado por região: ' + esc(up.cargo || '') + '</b>' + mapaHTML(G, cc, up.mapa2 || up.mapa) : ''; })() +
       (function () { var cl = (G.jornal || []).filter(function (x) { return x.jogador && x.t >= G.t - 1; }).slice(0, 6); return cl.length ? '<div class="stack"><b class="small">Você na imprensa</b>' + cl.map(function (x) { return '<div class="small"><b>' + esc(x.jornal) + '</b>: ' + esc(x.manchete) + ' <span class="pill ' + (x.tom > 0.3 ? 'good' : x.tom < -0.3 ? 'bad' : '') + '">' + (x.tom > 0.3 ? 'favorável' : x.tom < -0.3 ? 'desfavorável' : 'neutra') + '</span></div>'; }).join('') + '</div>' : ((G.recados || []).some(function (x) { return !x.resolvido; }) ? '' : ''); })() +
       ((G.recados || []).filter(function (x) { return !x.resolvido; }).length ? '<p class="small"><b>' + (G.recados || []).filter(function (x) { return !x.resolvido; }).length + ' recado(s)</b> esperando resposta em Bastidores.</p>' : '') +
       '<div class="news">' + (novas.length ? novas.map(function (n) { var pc = PG.mundo.pais(G, n.pais); return '<div class="news-item' + (n.tipo === 'jogador' ? ' jogador' : '') + '"><span class="d">' + (pc ? pc.def.bandeira : n.pais === 'ue' ? 'UE' : '🌐') + '</span><span>' + esc(n.txt) + '</span></div>'; }).join('') : '<p class="empty">Um mês tranquilo.</p>') + '</div></div><div class="modal-f"><button class="btn primary" data-a="fechar">Continuar</button></div></div></div>';
@@ -778,6 +784,77 @@ PG.ui = (function () {
     return false;
   }
 
+  // ================= Mapa eleitoral =================
+  function mapaHTML(G, c, m, opts) {
+    opts = opts || {};
+    if (!m || !m.regs || !m.regs.length) return '';
+    var geo = m.regs.some(function (r) { var d = PG.mapa.regioes(c).filter(function (x) { return x.id === r.id; })[0]; return d && d.col != null; });
+    var defs = {}; PG.mapa.regioes(c).forEach(function (x) { defs[x.id] = x; });
+    var podeCamp = opts.campanha;
+    var tiles = m.regs.map(function (r) {
+      var cand = m.cands[r.v], d = defs[r.id];
+      var forte = U.clamp(0.35 + r.mg / 30, 0.35, 1);
+      var camp = podeCamp && G.jogador.campRegiao ? (G.jogador.campRegiao[r.id] || 0) : 0;
+      var tip = r.nome + ': ' + m.cands.map(function (x, i) { return x.sigla + ' ' + U.fmt(r.sh[i], 1) + '%'; }).join(' · ') + (r.ev ? ' · ' + r.ev + ' delegados' : '');
+      var st = 'background:color-mix(in srgb, ' + cand.cor + ' ' + Math.round(forte * 100) + '%, var(--surface));' + (geo ? 'grid-column:' + (d.col + 1) + ';grid-row:' + (d.lin + 1) + ';' : '');
+      var tag = podeCamp ? 'button' : 'div';
+      return '<' + tag + ' class="tile' + (geo ? '' : ' larga') + (r.mg < 4 ? ' pendulo' : '') + '"' + (podeCamp ? ' data-a="campReg" data-v="' + r.id + '"' : '') + ' style="' + st + '" title="' + esc(tip) + '"><b>' + esc(geo ? r.id : r.nome) + '</b>' + (r.ev ? '<span>' + r.ev + '</span>' : '<span>' + U.fmt(r.pct, 0) + '%</span>') + (camp ? '<i>' + camp + '</i>' : '') + '</' + tag + '>';
+    }).join('');
+    var leg = '<div class="legenda">' + m.cands.map(function (x, i) {
+      var nReg = m.regs.filter(function (r) { return r.v === i; }).length;
+      return '<span><i style="background:' + x.cor + '"></i>' + esc(x.nome) + ' (' + esc(x.sigla) + ')' + (x.jogador ? ' ★' : '') + ' <b class="num">' + U.fmt(x.pct, 1) + '%</b>' + (m.ev ? ' · <b class="num">' + m.ev[i] + '</b> delegados' : ' · ' + nReg + ' regiões') + '</span>';
+    }).join('') + '</div>';
+    var pend = m.regs.filter(function (r) { return r.mg < 4; }).map(function (r) { return r.nome; });
+    return '<div class="mapa' + (geo ? ' geo' : '') + '">' + tiles + '</div>' + leg + (m.ev ? '<p class="small">Precisa de <b>270</b> dos 538 delegados. Quem vence o estado leva todos os delegados dele.</p>' : '') +
+      (pend.length ? '<p class="small muted">Disputa apertada (menos de 4 pontos) em: ' + esc(pend.join(', ')) + '.</p>' : '');
+  }
+
+  function secaoMapa(G) {
+    var p = G.jogador, c = G.paises[p.pais];
+    if (!PG.mapa.regioes(c)) return '';
+    var modo = UI.mapaModo || 'proj', h = '';
+    var proj = PG.mapa.projecao(G, c), up = c.ultimaPres, ul = c.ultimaEleicaoLeg;
+    var opts = [['proj', 'Pesquisa de hoje'], up && up.mapa ? ['pres', 'Última presidencial'] : null, up && up.mapa2 ? ['pres2', '2º turno'] : null, ul && ul.mapa ? ['leg', 'Última legislativa'] : null].filter(Boolean);
+    var campanha = PG.acoes.disponiveis(G).some(function (a) { return a.id === 'campanha_regional'; });
+    h += '<section class="card"><div class="row between"><h3>Mapa eleitoral</h3><div class="row">' + opts.map(function (o) { return '<button class="btn sm' + (modo === o[0] ? ' primary' : '') + '" data-a="mapaModo" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    if (modo === 'proj' && proj) h += '<p class="small muted">' + esc(proj.cargo) + ' · eleição em ' + U.dataLonga(proj.t) + '. Projeção com as intenções de voto de hoje' + (proj.cands.some(function (x) { return x.jogador; }) ? '' : '; você ainda não é candidato(a)') + '.</p>' + (campanha ? '<p class="small"><b>Campanha aberta:</b> toque numa região para fazer campanha lá (1 pt de agenda e 40 mil). O número no canto mostra sua presença.</p>' : '') + mapaHTML(G, c, proj, { campanha: campanha });
+    else if (modo === 'pres' && up) h += '<p class="small muted">' + esc(up.cargo || 'Presidencial') + ' de ' + U.dataLonga(up.t) + (up.mapa2 ? ' · 1º turno' : '') + '.</p>' + mapaHTML(G, c, up.mapa);
+    else if (modo === 'pres2' && up) h += '<p class="small muted">2º turno de ' + U.dataLonga(up.t) + '.</p>' + mapaHTML(G, c, up.mapa2);
+    else if (modo === 'leg' && ul) h += '<p class="small muted">Partido mais votado em cada região na eleição para o(a) ' + esc(ul.cargo) + ' de ' + U.dataLonga(ul.t) + '.</p>' + mapaHTML(G, c, ul.mapa);
+    return h + '</section>';
+  }
+
+  // ================= Mesa de orçamento =================
+  function modalOrc(G, m) {
+    var p = G.jogador, c = G.paises[p.pais], v = m.valores, r = PG.orc.calcular(v), ch = PG.orc.chanceAprovar(G, c, v);
+    var E = c.eco;
+    function linha(a, tipo) {
+      var s = +v[a.id] || 0;
+      return '<div class="orc-linha"><span class="small"><b>' + esc(a.nome) + '</b><br><span class="muted tiny">' + (tipo === 'g' ? '≈ ' + U.fmt(a.peso, 1) + '% do PIB' : 'arrecada ≈ ' + U.fmt(a.peso, 1) + '% do PIB') + '</span></span>' +
+        '<div class="row" style="flex-wrap:nowrap;gap:4px"><button class="btn sm" data-a="orcPasso" data-k="' + a.id + '" data-v="-1"' + (s <= -4 ? ' disabled' : '') + '>−</button><span class="num orc-v ' + (s > 0 ? 'up' : s < 0 ? 'down' : '') + '">' + (s > 0 ? '+' : '') + s * 5 + '%</span><button class="btn sm" data-a="orcPasso" data-k="' + a.id + '" data-v="1"' + (s >= 4 ? ' disabled' : '') + '>+</button></div></div>';
+    }
+    var gr = PG.GRUPOS.filter(function (g) { return Math.abs(r.gr[g.id] || 0) >= 1; }).map(function (g) { var x = r.gr[g.id]; return '<span class="pill ' + (x > 0 ? 'good' : 'bad') + '">' + esc(g.nome) + ' ' + U.sinal(x, 0) + '</span>'; }).join(' ');
+    var corpo = '<div class="grid g2"><div class="stack"><span class="eyebrow">Despesas</span>' + PG.orc.AREAS.map(function (a) { return linha(a, 'g'); }).join('') + '</div><div class="stack"><span class="eyebrow">Receitas</span>' + PG.orc.RECEITAS.map(function (a) { return linha(a, 'r'); }).join('') +
+      '<div class="card flat" style="margin-top:8px"><span class="eyebrow">Efeito estimado</span><span class="small">Déficit hoje: <b class="num">' + U.fmt(E.deficit, 1) + '%</b> do PIB → mudança de <b class="num ' + (r.def > 0 ? 'down' : r.def < 0 ? 'up' : '') + '">' + U.sinal(r.def, 2) + '</b> ponto(s)</span>' +
+      '<span class="small">Crescimento de longo prazo: <b class="num">' + U.sinal(r.pib, 2) + '</b> · inflação: <b class="num">' + U.sinal(r.inf, 2) + '</b></span>' +
+      '<span class="small">Mercado: ' + (r.def > 0.3 ? 'reage mal ao aumento do déficit' : r.def < -0.3 ? 'aplaude o ajuste' : 'neutro') + '</span><div class="row" style="gap:4px">' + (gr || '<span class="small muted">Sem mudanças para os grupos.</span>') + '</div>' +
+      '<span class="small">Chance de aprovação no(a) ' + esc(c.def.camara.nome) + ': <b class="num">' + U.fmt(ch * 100, 0) + '%</b> (base de ' + PG.mundo.cadeirasCoal(c) + ' de ' + c.def.camara.total + ' cadeiras)</span></div></div></div>';
+    return modalBase('Orçamento de ' + (U.ano(G.t) + 1), 'Cada passo muda 5% do gasto da área ou da arrecadação do tributo. Prazo legal: ' + U.MESES_LONGOS[{ br: 7, us: 1 }[c.id] != null ? { br: 7, us: 1 }[c.id] : 9] + '.', corpo,
+      '<button class="btn" data-a="orcZerar">Manter como está</button><button class="btn primary" data-a="orcEnviar"' + (p.pa < 2 ? ' disabled' : '') + '>Enviar ao Parlamento (2 pt)</button>');
+  }
+
+  function cliqueExtra2(a, el, v, G) {
+    var m = UI.modal;
+    switch (a) {
+      case 'mapaModo': UI.mapaModo = v; render(); return true;
+      case 'campReg': executar('campanha_regional', v); return true;
+      case 'orcPasso': { var k = el.dataset.k; m.valores[k] = U.clamp((+m.valores[k] || 0) + (+v), -4, 4); render(); return true; }
+      case 'orcZerar': m.valores = {}; render(); return true;
+      case 'orcEnviar': executar('orcamento', m.valores); return true;
+    }
+    return false;
+  }
+
   // ================= ações do usuário =================
   function executar(id, arg) {
     var G = PG.G, r = PG.acoes.executar(G, id, arg);
@@ -804,7 +881,7 @@ PG.ui = (function () {
     var el = e.target.closest('[data-a]'); if (!el) return;
     var a = el.dataset.a, v = el.dataset.v, G = PG.G;
     if (a === 'fechar-fundo') { if (e.target === el) { UI.modal = null; render(); } return; }
-    if (cliqueExtra(a, el, v, G)) return;
+    if (cliqueExtra(a, el, v, G) || cliqueExtra2(a, el, v, G)) return;
     switch (a) {
       case 'nj': NJ[el.dataset.k] = v; lerForm();
         if (el.dataset.k === 'pais') { var d = PG.PAISES.filter(function (x) { return x.id === v; })[0]; NJ.partido = d.partidos[0].id; NJ.ideo = d.partidos[0].ideo; NJ.base = d.bases[0]; if (NJ.inicio !== 'nenhum') NJ.inicio = d.cargos.filter(function (c) { return c.tipo === 'leg_local'; })[0].id; }
@@ -876,6 +953,16 @@ PG.ui = (function () {
     raiz = el;
     PG.ia.aoMudar(function () { var b = document.querySelector('[data-a="ia"]'); if (b && PG.G) b.textContent = PG.ia.pronto() ? (PG.ia.ocupada() ? 'trabalhando… ' : '') + PG.ia.PROV[PG.ia.cfg.provedor].nome : 'desligada · ligar'; });
     try { var t = localStorage.getItem('pg_tema'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) { /* ok */ }
+    // APK (Capacitor): botão voltar do Android e salvamento ao sair
+    var cap = window.Capacitor && window.Capacitor.Plugins;
+    if (cap && cap.App) {
+      cap.App.addListener('backButton', function () {
+        if (UI.modal) { UI.modal = null; render(); }
+        else if (PG.G && UI.aba !== 'gabinete') { UI.aba = 'gabinete'; render(); }
+        else cap.App.exitApp();
+      });
+      cap.App.addListener('pause', function () { if (PG.G) PG.jogo.salvar(PG.G); });
+    }
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);

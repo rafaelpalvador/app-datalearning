@@ -24,6 +24,7 @@ PG.eco = (function () {
       for (var u in G.ue.leis) { if (G.ue.iniciais[u]) continue; if (POLUE[u]) soma(POLUE[u].ef, fase(G.ue.leis[u].desde, G.t)); }
     }
     if (c.extra) for (var k in c.extra) e[k] = (e[k] || 0) + c.extra[k];
+    if (c.orcPib) e.pib += c.orcPib; if (c.orcInf) e.inf += c.orcInf; if (c.orcGini) e.gini += c.orcGini;
     return e;
   }
 

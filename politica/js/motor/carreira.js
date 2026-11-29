@@ -320,7 +320,7 @@ PG.carreira = (function () {
   function resultadoEleicao(G, p, d, ganhou, pct, detalhe) {
     var c = G.paises[p.pais];
     p.candidatura = null;
-    var gasto = p.fundosCampanha || 0; p.fundosCampanha = 0; p.campanha = 0;
+    var gasto = p.fundosCampanha || 0; p.fundosCampanha = 0; p.campanha = 0; p.campRegiao = {};
     if (ganhou) {
       registro(G, p, 'Eleito(a) ' + d.titulo + '! ' + (detalhe || ''));
       PG.mundo.noticia(G, p.pais, p.nome + ' (' + U.byId(c.partidos, p.partido).sigla + ') é eleito(a) ' + d.titulo + '.', 'jogador');

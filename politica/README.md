@@ -2,7 +2,15 @@
 
 Jogo de navegador, sem instalação e sem dependências. Você começa como vereador ou deputado e disputa cada eleição até a chefia do governo, a Comissão Europeia ou a Secretaria-Geral da ONU.
 
-**Como jogar:** abra `index.html` no navegador (funciona direto do arquivo, offline, exceto as fontes). Para gerar um HTML único: `node scripts/empacotar.cjs mandato.html`.
+**Como jogar:** abra `index.html` no navegador (funciona direto do arquivo, offline, exceto as fontes). Para gerar um HTML único: `node scripts/empacotar.cjs mandato.html`. No Android, instale o APK gerado pelo GitHub Actions (artifact `Mandato-Android`).
+
+**IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
+
+## Novidades da v0.3
+
+- **Mapa eleitoral:** a eleição presidencial é apurada região por região. EUA com os 50 estados e DC, os delegados reais do Colégio Eleitoral e a inclinação de 2024 (dá para vencer perdendo no voto popular). Brasil com as 27 UFs, o peso no eleitorado e o 2º turno de 2022. Demais países por região. Na campanha, você escolhe onde fazer comício; estados-pêndulo aparecem tracejados. Há também o mapa da eleição legislativa.
+- **Mesa de orçamento:** o chefe de governo define o gasto de 10 áreas (Previdência, Saúde, Educação, funcionalismo, infraestrutura...) e o peso de 3 tributos, vê o efeito no déficit, no crescimento, na inflação e em cada grupo social, e o Parlamento vota.
+- **APK próprio:** o GitHub Actions gera `Mandato-<versão>-android.apk` (id `app.mandato.politica`, ícone próprio), separado do Datum. Baixe em Actions → execução mais recente → Artifacts → Mandato-Android.
 
 ## Novidades da v0.2
 

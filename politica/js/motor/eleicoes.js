@@ -70,6 +70,9 @@ PG.eleicoes = (function () {
     if (comSenado && c.def.senado && !c.def.senado.naoEleita) aplicaCamara(G, c, 'senado', fracaoSenado || 1);
     var top = r.slice(0, 4).map(function (x) { var p = U.byId(c.partidos, x.id); return p.sigla + ' ' + U.fmt(x.pct, 1) + '% (' + p.cad + ' cadeiras, ' + U.sinal(p.cad - antes[p.id], 0) + ')'; });
     PG.mundo.noticia(G, c.id, 'Eleições para o(a) ' + c.def.camara.nome + ': ' + top.join(' · ') + '.', 'eleicao');
+    var top = r.slice(0, 6).map(function (x) { var p = U.byId(c.partidos, x.id); return { nome: p.nome, sigla: p.sigla, partido: p.id, pos: p.pos, forca: x.pct }; });
+    var ml = PG.mapa.apurar(G, c, top);
+    c.ultimaEleicaoLeg = { t: G.t, tipo: 'legislativa', cargo: c.def.camara.nome, mapa: ml.regs.length ? PG.mapa.resumo(ml, c) : null };
     c.ultimaEleicao = { t: G.t, tipo: 'legislativa', res: r };
     PG.bast.atualizaAposEleicao(G, c);
   }
@@ -79,13 +82,16 @@ PG.eleicoes = (function () {
     var j = G.jogador;
     var cands = candidatosPres(G, c, cargo);
     var turnos = cargo.turnos || 1;
-    var r1 = apurar(cands);
+    var m1 = PG.mapa.apurar(G, c, cands), mapa2 = null, evs = null;
+    var mapa1 = PG.mapa.resumo(m1, c);
+    var r1 = cands.slice().sort(function (a, b) { return b.pct - a.pct; });
     var venc = r1[0], txt;
-    if (cargo.colegio) {
-      var popShare = r1[0].pct / (r1[0].pct + r1[1].pct);
-      var ev = Math.round(538 * U.clamp(0.5 + (popShare - 0.5) * 2.6 + U.gauss() * 0.03, 0.05, 0.95));
-      if (ev < 270) { venc = r1[1]; ev = 538 - ev; }
-      txt = venc.nome + ' (' + venc.sigla + ') vence com ' + ev + ' votos no Colégio Eleitoral (' + U.fmt(venc.pct, 1) + '% do voto popular).';
+    if (cargo.colegio && m1.regs.length) {
+      evs = PG.mapa.colegio(m1);
+      var iv = 0; evs.forEach(function (v, i) { if (v > evs[iv]) iv = i; });
+      venc = cands[iv];
+      txt = venc.nome + ' (' + venc.sigla + ') vence com ' + evs[iv] + ' votos no Colégio Eleitoral (' + U.fmt(venc.pct, 1) + '% do voto popular)' + (venc !== r1[0] ? ', mesmo perdendo no voto popular' : '') + '.';
+      mapa1.ev = evs;
     } else if (turnos === 2) {
       var precisa2 = cargo.ballotageAR ? !(r1[0].pct >= 45 || (r1[0].pct >= 40 && r1[0].pct - r1[1].pct >= 10)) : r1[0].pct < 50;
       if (precisa2) {
@@ -97,6 +103,9 @@ PG.eleicoes = (function () {
           va += x.pct * pa * 0.85; vb += x.pct * (1 - pa) * 0.85;
         });
         va *= Math.exp(U.gauss() * 0.04); vb *= Math.exp(U.gauss() * 0.04);
+        var fin = [{ nome: a.nome, sigla: a.sigla, partido: a.partido, pos: a.pos, forca: va, jogador: a.jogador }, { nome: b.nome, sigla: b.sigla, partido: b.partido, pos: b.pos, forca: vb, jogador: b.jogador }];
+        var m2 = PG.mapa.apurar(G, c, fin);
+        if (m2.regs.length) { va = fin[0].pct; vb = fin[1].pct; mapa2 = PG.mapa.resumo(m2, c); }
         var pa2 = va / (va + vb) * 100;
         venc = pa2 >= 50 ? a : b;
         txt = '1º turno: ' + r1.slice(0, 3).map(function (x) { return x.nome + ' ' + U.fmt(x.pct, 1) + '%'; }).join(', ') + '. 2º turno: ' + venc.nome + ' (' + venc.sigla + ') vence com ' + U.fmt(Math.max(pa2, 100 - pa2), 1) + '%.';
@@ -123,7 +132,8 @@ PG.eleicoes = (function () {
         nomeiaPMFranca(G, c, venc.partido);
       }
     }
-    c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }) };
+    c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cargo: cargo.titulo, cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: mapa1, mapa2: mapa2, colegio: !!evs };
+    c.ultimaPres = c.ultimaEleicao;
   }
 
   function nomeiaPMFranca(G, c, partidoPres) {
@@ -163,7 +173,8 @@ PG.eleicoes = (function () {
       var gov = c.gov.chefePartido === p.id;
       if (gov) forca *= 0.7 + c.aprov / 75;
       var jogador = temJogador && p.id === j.partido;
-      var nome = jogador ? j.nome : (gov && c.gov.chefe && U.chance(0.6) ? c.gov.chefe : p.lider);
+      var nome = jogador ? j.nome : (gov && c.gov.chefe && c.gov.chefe !== (j && j.nome) && U.chance(0.6) ? c.gov.chefe : p.lider);
+      if (!jogador && j && nome === j.nome) nome = U.nome(c.def.lang);
       if (jogador) forca = forcaJogador(G, j, c, p, forca);
       usados[p.id] = true;
       lista.push({ nome: nome, sigla: p.sigla, partido: p.id, pos: p.pos, forca: forca * Math.exp(U.gauss() * 0.18 + (G.tend[p.ideo] || 0)), jogador: jogador });

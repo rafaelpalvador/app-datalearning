@@ -227,6 +227,19 @@ label.f small { font-weight: 400; color: var(--ink-3); }
 .msg.ele { align-self: flex-start; background: var(--surface-2); }
 .chk { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; cursor: pointer; }
 
+/* mapa eleitoral */
+.mapa { display: flex; flex-wrap: wrap; gap: 4px; }
+.mapa.geo { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 3px; max-width: 560px; }
+.tile { border: 0; border-radius: 6px; min-height: 40px; padding: 3px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; color: #fff; font-family: var(--f-mono); font-size: .7rem; line-height: 1.1; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.tile b { font-size: .74rem; }
+.tile.larga { min-width: 120px; flex: 1 1 120px; min-height: 52px; font-family: var(--f-body); }
+.tile.pendulo { outline: 2px dashed var(--ink); outline-offset: -3px; }
+.tile i { position: absolute; top: 2px; right: 3px; font-style: normal; font-size: .6rem; background: rgba(0,0,0,.35); border-radius: 4px; padding: 0 3px; }
+button.tile { cursor: pointer; }
+button.tile:hover { filter: brightness(1.1); }
+.orc-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.orc-v { min-width: 48px; text-align: center; font-weight: 600; }
+
 /* navegação inferior no celular */
 .bottomnav { display: none; }
 @media (max-width: 860px) {
