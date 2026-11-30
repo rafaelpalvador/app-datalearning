@@ -96,7 +96,7 @@ PG.ui = (function () {
       (temSave ? '<div class="row"><button class="btn primary" data-a="continuar">Continuar carreira salva</button><span class="muted small">ou comece uma nova abaixo</span></div>' : '') + '</div>';
     h += '<section class="passo"><h3><span class="n">1</span> País</h3><div class="cedula">' + PG.PAISES.map(function (p) {
       return '<button data-a="nj" data-k="pais" data-v="' + p.id + '" aria-pressed="' + (p.id === NJ.pais) + '"><span class="flag">' + p.bandeira + '</span><b>' + p.nome + '</b><span class="tiny muted">' + sist[p.sistema] + (p.ue ? ' · UE' : '') + '</span></button>';
-    }).join('') + '</div><p class="small muted">' + esc(d.camara.nome) + (d.senado ? ' e ' + esc(d.senado.nome) : '') + ' · chefe de governo: ' + esc(d.chefeGov) + ' · banco central: ' + esc(d.bc) + '</p></section>';
+    }).join('') + '</div><p class="small muted">' + esc(d.camara.nome) + (d.senado ? ' e ' + esc(d.senado.nome) : '') + ' · chefe de governo: ' + esc(d.chefeGov) + ' · banco central: ' + esc(d.bc) + '</p>' + (PG.PERFIS[d.id] && PG.PERFIS[d.id].resumo ? '<details class="dossie-ini"><summary>Conheça ' + esc(d.nome) + ' antes de jogar</summary><p class="small">' + esc(PG.PERFIS[d.id].resumo) + '</p><p class="small"><b>' + esc(PG.PERFIS[d.id].sistema.tipo) + '.</b> ' + esc(PG.PERFIS[d.id].sistema.texto) + '</p><p class="small"><b>Polêmicas:</b> ' + esc(PG.PERFIS[d.id].polemicas.map(function (x) { return x[0]; }).join(' · ')) + '</p></details>' : '') + '</section>';
     h += '<section class="passo"><h3><span class="n">2</span> Partido</h3><div class="cedula">' + d.partidos.map(function (p) {
       return '<button data-a="nj" data-k="partido" data-v="' + p.id + '" aria-pressed="' + (p.id === NJ.partido) + '"><span class="row"><span class="partido-chip"><i style="background:' + p.cor + '"></i>' + esc(p.sigla) + '</span><span class="tiny muted num">' + p.cad + ' cadeiras</span></span><b class="small">' + esc(p.nome) + '</b><span class="tiny muted">' + ideoNome(p.ideo) + '</span></button>';
     }).join('') + '</div></section>';
@@ -215,6 +215,7 @@ PG.ui = (function () {
       (c.corteChefe ? '<p class="small muted">' + esc(c.def.corte) + ': presidido por ' + esc(c.corteChefe.nome) + (c.bcChefe ? ' · ' + esc(c.def.bc) + ': ' + esc(c.bcChefe.nome) : '') + '</p>' : '') +
       '<p class="small muted">Base do governo: ' + c.gov.coal.map(function (id) { return U.byId(c.partidos, id).sigla; }).join(', ') + ' — ' + PG.mundo.cadeirasCoal(c) + ' de ' + c.def.camara.total + ' cadeiras' + (c.gov.minoria ? ' (minoria)' : '') + '.</p>' +
       '<div class="grid g3">' + miniInd('PIB', c.eco.cres, '%', c.hist.cres) + miniInd('Inflação', c.eco.inf, '%', c.hist.inf) + miniInd('Desemprego', c.eco.des, '%', c.hist.des) + '</div>' +
+      (PG.PERFIS[c.id] ? '<div class="row"><button class="btn sm" data-a="dossie" data-v="' + c.id + '">Dossiê de ' + esc(c.def.nome) + ': sistema, história, polêmicas</button></div>' : '') +
       '<p class="small muted">Próximas eleições: ' + Object.keys(c.eleicoes).map(function (k2) { return nomeEleicao(k2) + ' ' + U.data(c.eleicoes[k2]); }).join(' · ') + (c.ue ? ' · europeias ' + U.data(G.ue.proxEleicao) : '') + '</p></section></div>';
     // ações
     var acs = PG.acoes.disponiveis(G);
@@ -397,7 +398,7 @@ PG.ui = (function () {
         if (x.detalhado) { var pp = PG.mundo.partidoChefe(x); gov = '<span class="partido-chip"><i style="background:' + pp.cor + '"></i>' + esc(pp.sigla) + '</span> <span class="small muted">' + ideoNome(pp.ideo) + '</span>'; chefe = x.gov.chefe; }
         else { gov = esc(x.gov.partido) + ' <span class="small muted">' + ideoNome(x.gov.ideo) + (x.def.regime !== 'democracia' ? ' · ' + (x.def.regime === 'autoritario' ? 'autoritário' : 'regime híbrido') : '') + '</span>'; chefe = x.gov.chefe; }
         var rel = x.id === p.pais ? '–' : Math.round(me.rel[x.id] || 0);
-        return '<tr' + (x.id === p.pais ? ' class="me"' : '') + '><td>' + x.def.bandeira + ' ' + esc(x.def.nome) + '</td><td>' + gov + '</td><td class="small">' + esc(chefe) + '</td><td class="n">' + Math.round(x.aprov) + '%</td><td class="n">' + U.fmt(x.eco.cres, 1) + '%</td><td class="n">' + U.fmt(x.eco.inf, 1) + '%</td><td class="n ' + (rel > 30 ? 'up' : rel < 0 ? 'down' : '') + '">' + rel + '</td></tr>';
+        return '<tr' + (x.id === p.pais ? ' class="me"' : '') + '><td>' + x.def.bandeira + ' ' + (PG.PERFIS[x.id] ? '<button class="link" data-a="dossie" data-v="' + x.id + '">' + esc(x.def.nome) + '</button>' : esc(x.def.nome)) + '</td><td>' + gov + '</td><td class="small">' + esc(chefe) + '</td><td class="n">' + Math.round(x.aprov) + '%</td><td class="n">' + U.fmt(x.eco.cres, 1) + '%</td><td class="n">' + U.fmt(x.eco.inf, 1) + '%</td><td class="n ' + (rel > 30 ? 'up' : rel < 0 ? 'down' : '') + '">' + rel + '</td></tr>';
       }).join('') + '</table></div><p class="tiny muted">Relação: como cada governo vê o seu país (−100 a 100). Muda com acordos, sanções, visitas e leis com repercussão internacional.</p></section>';
     return h;
   }
@@ -453,8 +454,35 @@ PG.ui = (function () {
   }
 
   // ----- Enciclopédia -----
+  // ================= Dossiê dos países =================
+  function nomePaisId(id) { var d = PG.PAISES.filter(function (x) { return x.id === id; })[0] || PG.PAISES_FUNDO.filter(function (x) { return x.id === id; })[0]; return d ? d.bandeira + ' ' + d.nome : id; }
+  function dossieSel(G, id) {
+    var ids = Object.keys(PG.PERFIS);
+    return '<div class="sec-head"><div><span class="eyebrow">Dossiê</span><h2>' + esc(nomePaisId(id)) + '</h2></div><select id="dossie-pais" class="sel-compacto" aria-label="País">' + ids.map(function (k) { return '<option value="' + k + '"' + (k === id ? ' selected' : '') + '>' + esc(nomePaisId(k)) + '</option>'; }).join('') + '</select></div>' + dossieHTML(G, id);
+  }
+  function dossieHTML(G, id) {
+    var P = PG.PERFIS[id];
+    if (!P) return '<section class="card vazio"><p class="empty">Ainda não há dossiê deste país.</p></section>';
+    function pares(L) { return '<dl class="pares">' + L.map(function (x) { return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl>'; }
+    var h = '';
+    if (P.resumo) h += '<p class="dossie-lead">' + esc(P.resumo) + '</p>';
+    if (P.numeros) h += '<div class="numeros">' + P.numeros.map(function (x) { return '<div><span class="eyebrow">' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') + '</div>';
+    var c = G && PG.mundo.pais(G, id);
+    if (c && c.eco) h += '<p class="small muted">No jogo, agora: crescimento ' + U.fmt(c.eco.cres, 1) + '% · inflação ' + U.fmt(c.eco.inf, 1) + '% · desemprego ' + U.fmt(c.eco.des, 1) + '% · dívida ' + U.fmt(c.eco.divida, 0) + '% do PIB · governo com ' + Math.round(c.aprov) + '% de aprovação.</p>';
+    h += '<section class="card"><span class="eyebrow">Sistema de governo</span><h3>' + esc(P.sistema.tipo || 'Instituições') + '</h3><p>' + esc(P.sistema.texto) + '</p>' + (P.sistema.pecas ? pares(P.sistema.pecas) : '') + (P.sistema.regras ? '<span class="eyebrow">Regras que fazem diferença</span>' + pares(P.sistema.regras) : '') + '</section>';
+    if (P.historia) h += '<section class="card"><span class="eyebrow">História</span><ol class="linha-tempo">' + P.historia.map(function (x) { return '<li><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></li>'; }).join('') + '</ol></section>';
+    h += '<div class="grid g2"><section class="card"><span class="eyebrow">Economia</span><p>' + esc(P.economia.texto) + '</p>' + (P.economia.pontos ? pares(P.economia.pontos) : '') + '</section>';
+    if (P.sociedade) h += '<section class="card"><span class="eyebrow">Sociedade</span><p>' + esc(P.sociedade.texto) + '</p>' + pares(P.sociedade.pontos) + '</section>';
+    h += '</div><div class="grid g2"><section class="card"><span class="eyebrow">Política</span><p>' + esc(P.politica.texto) + '</p>' + (P.politica.forcas ? pares(P.politica.forcas) : '') + '</section>';
+    if (P.ideologias) h += '<section class="card"><span class="eyebrow">Tradições ideológicas</span>' + pares(P.ideologias) + '</section>';
+    h += '</div>';
+    if (P.polemicas) h += '<section class="card"><span class="eyebrow">Polêmicas do momento</span><div class="polemicas">' + P.polemicas.map(function (x) { return '<div><b>' + esc(x[0]) + '</b><span class="small">' + esc(x[1]) + '</span></div>'; }).join('') + '</div><p class="tiny muted">Situação de referência em 2025. Muitos desses temas aparecem como acontecimentos no jogo.</p></section>';
+    return h;
+  }
+
   function abaEnciclopedia() {
-    var a = UI.encArea, h = '<div class="row">' + [['ideologias', 'Ideologias'], ['conceitos', 'Conceitos e regras'], ['politicas', 'Políticas públicas'], ['locais', 'Projetos locais'], ['ue', 'Legislação da UE']].map(function (x) { return '<button class="btn sm' + (a === x[0] ? ' primary' : '') + '" data-a="enc" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var a = UI.encArea, h = '<div class="chips">' + [['paises', 'Países'], ['ideologias', 'Ideologias'], ['conceitos', 'Conceitos e regras'], ['politicas', 'Políticas públicas'], ['locais', 'Projetos locais'], ['ue', 'Legislação da UE']].map(function (x) { return '<button class="btn sm' + (a === x[0] ? ' primary' : '') + '" data-a="enc" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (a === 'paises') h += dossieSel(PG.G, UI.dossie || (PG.G ? PG.G.jogador.pais : 'pt'));
     if (a === 'ideologias') h += '<div class="grid g2">' + PG.IDEOLOGIAS.map(function (i) { return '<section class="card"><div class="row between"><h3>' + esc(i.nome) + '</h3>' + (i.jogavel ? '' : '<span class="pill">só conceito</span>') + '</div><p>' + esc(i.resumo) + '</p>' + eixos(i.pos) + '<p class="small"><b>Pensadores:</b> ' + esc(i.pensadores) + '</p><p class="small"><b>Exemplos:</b> ' + esc(i.exemplos) + '</p><p class="small muted"><b>Debate:</b> ' + esc(i.critica) + '</p></section>'; }).join('') + '</div>';
     if (a === 'conceitos') {
       var cats = {}; PG.CONCEITOS.forEach(function (x) { (cats[x.cat] = cats[x.cat] || []).push(x); });
@@ -482,6 +510,8 @@ PG.ui = (function () {
     if (m.tipo === 'resumo') return resumoHTML(G, m);
     if (m.tipo === 'apuracao') return modalApuracao(G, m);
     if (m.tipo === 'mais') return modalMais(G);
+    if (m.tipo === 'materia') return modalMateria(G, m);
+    if (m.tipo === 'dossie') return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal largo" role="dialog" aria-modal="true" aria-label="Dossiê"><div class="modal-h"><span class="eyebrow">Enciclopédia</span><button class="btn sm ghost" data-a="fechar">Fechar</button></div><div class="modal-b">' + dossieSel(G, m.id) + '</div></div></div>';
     if (m.tipo === 'ficha') return modalBase('Sua ficha', '', '<div class="ficha-modal">' + ficha(G) + '</div>', '<button class="btn" data-a="salvar">Salvar</button><button class="btn" data-a="exportar">Exportar</button><button class="btn ghost" data-a="tema">Tema</button>');
     if (m.tipo === 'neg') return modalNegociar(G, m);
     if (m.tipo === 'orc') return modalOrc(G, m);
@@ -1081,9 +1111,142 @@ PG.ui = (function () {
         PG.jogo.salvar(G); return true; }
       case 'apRever': apuracaoAbrir(G, [v], null); render(); return true;
       case 'ficha': UI.modal = { tipo: 'ficha' }; render(); return true;
+      case 'dossie': UI.modal = { tipo: 'dossie', id: v }; render(); return true;
+      case 'deckPular': UI.deckI = (UI.deckI || 0) + 1; render(); return true;
+      case 'deckLer': UI.deckI = (UI.deckI || 0) + 1; UI.modal = { tipo: 'materia', id: v }; render(); return true;
+      case 'deckReiniciar': UI.deckI = 0; render(); return true;
+      case 'lerMateria': UI.modal = { tipo: 'materia', id: v }; render(); return true;
       case 'mais': UI.modal = { tipo: 'mais' }; render(); return true;
     }
     return false;
+  }
+
+  // ================= Identidade de cada veículo =================
+  // forma: tabloide (faixa colorida, títulos em caixa alta), quality (papel branco, serifa), gotica (cabeçalho gótico),
+  // economico (papel salmão), revista (capa), digital (página de site), tv (tela de telejornal)
+  var VEICULOS = {
+    'The Sun': ['tabloide', '#d71920'], 'Daily Mirror': ['tabloide', '#e2001a'], 'Bild': ['tabloide', '#dd0000'], 'B.Z.': ['tabloide', '#e30613'], 'New York Post': ['tabloide', '#c8102e'],
+    'Daily Mail': ['quality', '#0b0b0b'], 'Daily Record': ['tabloide', '#d0021b'], 'Extra': ['tabloide', '#0a4ea2'], 'O Dia': ['tabloide', '#d4111b'], 'Agora São Paulo': ['tabloide', '#e4002b'],
+    'Correio da Manhã': ['tabloide', '#1b3f8f'], 'Le Parisien': ['tabloide', '#0055a4'], 'Libero': ['tabloide', '#005baa'], 'De Telegraaf': ['tabloide', '#003f87'], 'Correio': ['tabloide', '#e2231a'],
+    'Tribuna do Paraná': ['tabloide', '#d7191c'], 'Birmingham Mail': ['tabloide', '#c4161c'], 'Kronen Zeitung': ['tabloide', '#d50c2f'], 'VG': ['tabloide', '#d6001c'], 'Aftonbladet': ['tabloide', '#ffd200', '#111'], 'Het Laatste Nieuws': ['tabloide', '#e30613'],
+    'The New York Times': ['gotica'], 'The Washington Post': ['gotica'], 'Le Monde': ['gotica'], 'Frankfurter Allgemeine Zeitung': ['gotica'], 'The Daily Telegraph': ['gotica'], 'Los Angeles Times': ['gotica'], 'Diário de Notícias': ['gotica'], 'Hürriyet': ['quality', '#e30a17'],
+    'Folha de S.Paulo': ['quality', '#0b0b0b'], 'O Globo': ['quality', '#003d79'], 'O Estado de S. Paulo': ['quality', '#0b0b0b'], 'Público': ['quality', '#0b0b0b'], 'El País': ['quality', '#0b0b0b'], 'The Guardian': ['quality', '#052962'], 'The Times': ['quality', '#0b0b0b'],
+    'Le Figaro': ['quality', '#0b0b0b'], 'Libération': ['tabloide', '#e2001a'], 'Corriere della Sera': ['quality', '#0b0b0b'], 'la Repubblica': ['quality', '#0b0b0b'], 'Süddeutsche Zeitung': ['quality', '#29293a'], 'El Mundo': ['quality', '#0b0b0b'], 'ABC': ['quality', '#0b0b0b'], 'Clarín': ['tabloide', '#e2001a'], 'Página/12': ['tabloide', '#111'],
+    'Financial Times': ['economico'], 'The Wall Street Journal': ['economico'], 'Valor Econômico': ['economico'], 'Les Échos': ['economico'], 'Handelsblatt': ['economico'], 'Expansión': ['economico'], 'Il Sole 24 Ore': ['economico'], 'Jornal de Negócios': ['economico'], 'El Financiero': ['economico'], 'Ámbito': ['economico'], 'Nikkei': ['economico'], 'Dagens Næringsliv': ['economico'],
+    'CartaCapital': ['revista', '#c8102e'], 'Revista Oeste': ['revista', '#0b2d5b'], 'Der Spiegel': ['revista', '#e64415'], 'Die Zeit': ['revista', '#111'], 'Proceso': ['revista', '#c8102e'], 'Semana': ['revista', '#d71920'], 'The Economist': ['revista', '#e3120b'], 'Expresso': ['revista', '#0b0b0b'],
+    'Metrópoles': ['digital', '#0074d9', 'metropoles.com'], 'Politico': ['digital', '#b4141b', 'politico.com'], 'elDiario.es': ['digital', '#00a8e1', 'eldiario.es'], 'El Confidencial': ['digital', '#0d4f8b', 'elconfidencial.com'], 'Infobae': ['digital', '#f28c00', 'infobae.com'],
+    'Observador': ['digital', '#c7172e', 'observador.pt'], 'Ukrainska Pravda': ['digital', '#c40d1e', 'pravda.com.ua'], 'Kyiv Independent': ['digital', '#111', 'kyivindependent.com'], 'El Mostrador': ['digital', '#e30613', 'elmostrador.cl'], 'Telex': ['digital', '#e6007e', 'telex.hu'],
+    'Associated Press': ['digital', '#111', 'apnews.com'], 'Reuters': ['digital', '#ff8000', 'reuters.com'], 'Bloomberg': ['digital', '#111', 'bloomberg.com'], 'Al Jazeera': ['tv', '#b8860b'],
+    'BBC News': ['tv', '#bb1919'], 'Fox News': ['tv', '#003366'], 'CNews': ['tv', '#d71920'], 'ABC News': ['tv', '#111'], 'Telemadrid': ['tv', '#e30613'], 'Xinhua': ['digital', '#c8102e', 'xinhuanet.com'], 'TASS': ['digital', '#0d3b8c', 'tass.ru']
+  };
+  function hashStr(x) { var h = 2166136261; x = String(x); for (var i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function veiculo(nome, tipo) {
+    var v = VEICULOS[nome];
+    if (v) return { forma: v[0], cor: v[1] || '#0b0b0b', tinta: v[0] === 'tabloide' ? (v[2] || '#fff') : null, url: v[2] && v[0] === 'digital' ? v[2] : null };
+    var h = hashStr(nome);
+    if (tipo === 'popular') return { forma: 'tabloide', cor: ['#d71920', '#0a4ea2', '#111', '#c8102e'][h % 4], tinta: '#fff' };
+    if (tipo === 'economico') return { forma: 'economico', cor: '#0b0b0b' };
+    if (tipo === 'estatal') return { forma: 'tv', cor: '#123a7a' };
+    if (tipo === 'agencia') return { forma: 'digital', cor: '#111' };
+    return { forma: h % 5 === 0 ? 'gotica' : 'quality', cor: '#0b0b0b' };
+  }
+  function slug(nome) { return String(nome).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '').slice(0, 22) + '.com'; }
+
+  // ================= Ilustrações editoriais (SVG desenhado no próprio jogo) =================
+  function ilustra(cat, seed) {
+    var s = seed % 3, ceu = ['#1d3b4a', '#2b2f45', '#3a2c2a'][s], ceu2 = ['#35606d', '#46496a', '#6b4a3a'][s];
+    var base = '<defs><linearGradient id="ce' + seed + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + ceu + '"/><stop offset="1" stop-color="' + ceu2 + '"/></linearGradient><radialGradient id="lz' + seed + '" cx=".5" cy=".3" r=".7"><stop offset="0" stop-color="#ffe7a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffe7a8" stop-opacity="0"/></radialGradient></defs><rect width="320" height="200" fill="url(#ce' + seed + ')"/>';
+    var cidade = '<g fill="#14262e" opacity=".75"><rect x="0" y="120" width="40" height="80"/><rect x="38" y="100" width="26" height="100"/><rect x="62" y="130" width="34" height="70"/><rect x="250" y="110" width="30" height="90"/><rect x="278" y="92" width="42" height="108"/></g><g fill="#f5d27a" opacity=".7"><rect x="44" y="110" width="4" height="5"/><rect x="52" y="124" width="4" height="5"/><rect x="286" y="104" width="4" height="5"/><rect x="298" y="130" width="4" height="5"/><rect x="258" y="126" width="4" height="5"/></g>';
+    var cena = {
+      lei: '<g><rect x="70" y="120" width="180" height="62" fill="#c9b79a"/><path d="M60 122h200L160 78z" fill="#d8c7a6"/><rect x="146" y="44" width="28" height="36" fill="#c9b79a"/><circle cx="160" cy="46" r="22" fill="#d8c7a6"/><rect x="157" y="16" width="6" height="12" fill="#c9b79a"/>' + [0, 1, 2, 3, 4, 5, 6].map(function (i) { return '<rect x="' + (82 + i * 24) + '" y="128" width="9" height="54" fill="#efe3c8"/>'; }).join('') + '<rect x="60" y="180" width="200" height="8" fill="#b29f80"/><circle cx="160" cy="60" r="70" fill="url(#lz' + seed + ')" opacity=".35"/></g>',
+      eleicao: '<g><path d="M110 112h100l-10 70H120z" fill="#e9e2d0"/><rect x="104" y="100" width="112" height="14" rx="3" fill="#f4eedf"/><rect x="146" y="102" width="28" height="6" fill="#30323b"/><g transform="rotate(-8 160 80)"><rect x="142" y="52" width="36" height="50" fill="#fffdf6"/><path d="M150 66h20M150 74h20M150 82h12" stroke="#9a8f78" stroke-width="2"/><path d="M152 90l5 5 9-11" stroke="#c8102e" stroke-width="3" fill="none"/></g><text x="160" y="150" text-anchor="middle" font-family="Archivo, sans-serif" font-weight="800" font-size="16" fill="#6d6452">VOTE</text><circle cx="160" cy="70" r="80" fill="url(#lz' + seed + ')" opacity=".35"/></g>',
+      escandalo: '<g><path d="M70 40l40 0-60 150H0V140z" fill="url(#lz' + seed + ')" opacity=".55"/><rect x="40" y="150" width="240" height="50" fill="#5b3a26"/><rect x="40" y="146" width="240" height="8" fill="#7a5034"/><g transform="rotate(-6 150 140)"><rect x="104" y="112" width="92" height="38" fill="#e8dcc0"/><rect x="104" y="112" width="92" height="10" fill="#d6c7a3"/><text x="150" y="140" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-weight="700" font-size="9" fill="#a01818">CONFIDENCIAL</text></g><rect x="206" y="118" width="54" height="32" rx="4" fill="#2a1d14"/><rect x="226" y="112" width="14" height="8" rx="2" fill="none" stroke="#2a1d14" stroke-width="3"/><path d="M60 40l20-24h14l-8 26z" fill="#1f1f22"/><circle cx="84" cy="44" r="8" fill="#ffe7a8"/></g>',
+      judicial: '<g><rect x="0" y="150" width="320" height="50" fill="#4a3022"/><rect x="138" y="70" width="10" height="70" fill="#b8975f"/><path d="M98 76h90" stroke="#b8975f" stroke-width="5"/><path d="M104 78l-14 34h28zM182 78l-14 34h28z" fill="none" stroke="#d9bd84" stroke-width="2"/><path d="M90 112h28a14 6 0 0 1-28 0zM168 112h28a14 6 0 0 1-28 0z" fill="#d9bd84"/><rect x="120" y="138" width="46" height="8" rx="2" fill="#b8975f"/><g transform="rotate(-25 230 140)"><rect x="200" y="124" width="56" height="20" rx="6" fill="#6b3f22"/><rect x="226" y="140" width="8" height="34" fill="#6b3f22"/></g><circle cx="150" cy="80" r="80" fill="url(#lz' + seed + ')" opacity=".3"/></g>',
+      critica: '<g><path d="M40 0h40l40 200H0z" fill="url(#lz' + seed + ')" opacity=".35"/><path d="M240 0h40l40 200H200z" fill="url(#lz' + seed + ')" opacity=".35"/><path d="M110 120h100l14 80H96z" fill="#1d2430"/><rect x="104" y="112" width="112" height="12" fill="#2c3646"/>' + [0, 1, 2, 3].map(function (i) { var x = 132 + i * 18; return '<rect x="' + (x - 1) + '" y="84" width="3" height="30" fill="#111"/><rect x="' + (x - 5) + '" y="72" width="11" height="16" rx="5" fill="' + ['#c8102e', '#0a4ea2', '#f2b600', '#111'][i] + '"/>'; }).join('') + '<circle cx="160" cy="150" r="10" fill="#c9a24b"/></g>',
+      geral: '<g>' + cidade + '<path d="M20 160 L80 130 L120 142 L170 96 L210 112 L280 52" stroke="#f2c14e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M268 50l16-2-4 16" stroke="#f2c14e" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="280" cy="52" r="40" fill="url(#lz' + seed + ')" opacity=".4"/></g>',
+      gabinete: '<g><rect x="34" y="18" width="120" height="110" fill="#22414a"/><path d="M94 18v110M34 70h120" stroke="#122a31" stroke-width="5"/><g fill="#0f2228" opacity=".9"><rect x="40" y="86" width="14" height="42"/><rect x="58" y="70" width="18" height="58"/><rect x="104" y="80" width="20" height="48"/><rect x="128" y="60" width="12" height="68"/></g><circle cx="134" cy="38" r="7" fill="#e9d79a" opacity=".85"/><rect x="0" y="150" width="320" height="50" fill="#3d2a1e"/><rect x="0" y="146" width="320" height="8" fill="#5a3c28"/><path d="M200 60c0-14 22-14 22 0v86h-22z" fill="#6b3b22"/><rect x="186" y="96" width="52" height="56" rx="10" fill="#7a4428"/><path d="M60 146l14-60M74 86l30-14" stroke="#1a1a1a" stroke-width="4" fill="none"/><path d="M92 62l30 10-10 18-28-10z" fill="#1d1d1f"/><path d="M112 88l60 58H60z" fill="url(#lz' + seed + ')" opacity=".55"/><rect x="104" y="132" width="44" height="14" rx="6" fill="#2a1a12"/><path d="M110 132c0-10 32-10 32 0" stroke="#2a1a12" stroke-width="6" fill="none"/><circle cx="126" cy="139" r="4" fill="#a32020"/><rect x="18" y="124" width="34" height="22" fill="#a0462c"/><rect x="18" y="124" width="34" height="5" fill="#b8573a"/></g>',
+      protesto: '<g>' + cidade + '<rect x="0" y="168" width="320" height="32" fill="#2a2522"/>' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) { var x = 12 + i * 26 + (i % 2) * 6, y = 128 + (i % 3) * 8; return '<circle cx="' + x + '" cy="' + y + '" r="9" fill="#1a1716"/><rect x="' + (x - 11) + '" y="' + (y + 8) + '" width="22" height="40" rx="8" fill="#1a1716"/>'; }).join('') + '<rect x="70" y="72" width="76" height="34" fill="#f2efe6" transform="rotate(-4 108 89)"/><rect x="104" y="104" width="3" height="40" fill="#1a1716"/><rect x="186" y="66" width="80" height="34" fill="#c8102e" transform="rotate(5 226 83)"/><rect x="224" y="98" width="3" height="40" fill="#1a1716"/><path d="M80 86h56M80 94h40" stroke="#1a1716" stroke-width="4"/><path d="M196 80h56M196 88h36" stroke="#fff" stroke-width="4"/></g>',
+      cadeira: '<g><rect x="0" y="150" width="320" height="50" fill="#3b2c24"/><rect x="40" y="20" width="240" height="96" fill="#28323c"/><path d="M40 20h240v96H40z" fill="none" stroke="#151b21" stroke-width="6"/><path d="M160 20v96" stroke="#151b21" stroke-width="5"/><circle cx="230" cy="48" r="10" fill="#e8d9a0" opacity=".8"/><path d="M124 64c0-20 72-20 72 0v84h-72z" fill="#6e3a24"/><rect x="112" y="106" width="96" height="40" rx="12" fill="#7c4329"/><rect x="104" y="98" width="18" height="52" rx="8" fill="#6a3822"/><rect x="198" y="98" width="18" height="52" rx="8" fill="#6a3822"/><rect x="122" y="150" width="6" height="22" fill="#3a2015"/><rect x="192" y="150" width="6" height="22" fill="#3a2015"/><circle cx="160" cy="90" r="90" fill="url(#lz' + seed + ')" opacity=".2"/></g>',
+      mundo: '<g><circle cx="160" cy="104" r="62" fill="#2f6f7a"/><path d="M120 70c18-6 28 6 24 18s-20 8-26 22-14 4-10-10zM170 60c16 2 30 14 26 26s-18 6-22 18-16 14-18 0 2-40 14-44zM150 140c10-4 22 2 20 12s-18 8-22 0z" fill="#8bb07a"/><circle cx="160" cy="104" r="62" fill="none" stroke="#c9e3e6" stroke-opacity=".4" stroke-width="2"/><path d="M98 104h124M160 42v124" stroke="#c9e3e6" stroke-opacity=".25"/><circle cx="160" cy="80" r="90" fill="url(#lz' + seed + ')" opacity=".25"/></g>'
+    }[cat] || '';
+    return '<svg class="ilustra" viewBox="0 0 320 200" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid slice">' + base + (cat === 'lei' || cat === 'eleicao' || cat === 'critica' ? cidade : '') + cena + '</svg>';
+  }
+  // cena da ilustração conforme o assunto
+  function cenaDe(x, cat) {
+    var t = x.manchete || '';
+    if (/greve|protest|manifesta|marcha|tratores|bloqueiam|ruas/i.test(t)) return 'protesto';
+    if (/aposenta|renuncia|deixa o cargo|demite|demiss|morre/i.test(t)) return 'cadeira';
+    if (cat === 'geral' && /juros|infla|PIB|d[óo]lar|banco central|economia|mercado|desemprego|d[ée]ficit/i.test(t)) return 'geral';
+    if (cat === 'geral' || cat === 'critica' && /assume|nomeia|telefon|acordo|reuni/i.test(t)) return 'gabinete';
+    return cat;
+  }
+  var LEGENDA = { gabinete: ['Uma linha direta do gabinete, tarde da noite.', 'O gabinete onde as decisões são tomadas.'], protesto: ['Manifestantes ocupam o centro da cidade.', 'A rua deu o seu recado.'], cadeira: ['Uma cadeira vazia no centro do poder.', 'Quem senta aqui agora?'], lei: ['O plenário em noite de votação.', 'Corredores do poder na véspera da decisão.'], eleicao: ['A urna, ponto final de meses de campanha.', 'Eleitores na fila para votar.'], escandalo: ['Documentos obtidos pela reportagem.', 'Papéis que agora estão com os investigadores.'], judicial: ['O tribunal terá a palavra final.', 'A Justiça analisa o caso.'], critica: ['Microfones abertos para mais uma troca de acusações.', 'Entrevista coletiva tensa.'], geral: ['O impacto já aparece nos números.', 'A cidade acompanha os desdobramentos.'], mundo: ['O mundo acompanha os desdobramentos.', 'Chancelarias em alerta.'] };
+  var VEREDITO = {
+    pos: ['um passo na direção certa', 'merece crédito, mas o difícil começa agora', 'o país ganha com isso', 'acertou, e é bom que continue assim'],
+    neg: ['o país merece explicações', 'um erro que vai custar caro', 'confiar, mas desconfiando', 'é hora de cobrar responsabilidade'],
+    neu: ['cedo demais para julgar', 'confiar, mas manter a pólvora seca', 'o roteiro ainda pode virar', 'os próximos dias dirão']
+  };
+  var CARGO_JOR = { lei: 'Editor(a) de Política', eleicao: 'Repórter de Eleições', escandalo: 'Repórter Especial', judicial: 'Repórter de Justiça', critica: 'Colunista Político', geral: 'Editor(a) Executivo', mundo: 'Correspondente Internacional' };
+  var NOMES_JOR = ['Ana Reis', 'Paulo Moreira', 'Marta Castro', 'Rui Valente', 'Clara Monteiro', 'Dave Hartley', 'Sarah Collins', 'Julien Morel', 'Claire Dubois', 'Jonas Becker', 'Lena Vogt', 'Javier Ortega', 'Lucía Prieto', 'Marco Bellini', 'Giulia Ferri', 'Emily Carter', 'Tom Whitaker', 'Diego Ferraz', 'Renata Lobo', 'Hugo Salles'];
+
+  function catDe(x) { return x.escopo === 'internacional' ? 'mundo' : (PG.imprensa.categoria ? PG.imprensa.categoria(x.manchete) : 'geral'); }
+  function frenteHTML(G, x, modo) {
+    var v = veiculo(x.jornal, x.tipo), cat = catDe(x), cena = cenaDe(x, cat), h0 = hashStr(x.id || x.manchete), autor = x.autor || NOMES_JOR[h0 % NOMES_JOR.length];
+    var tom = x.tom > 0.3 ? 'pos' : x.tom < -0.3 ? 'neg' : 'neu', ver = VEREDITO[tom][h0 % 4];
+    var chapeu = (cat === 'mundo' ? 'Mundo' : CHAPEU[cat] || 'Geral');
+    var dataTxt = U.MESES[U.mes(x.t)] + ' ' + U.ano(x.t), pc = PG.mundo.pais(G, x.origem || x.pais);
+    var lead = x.corpo ? (modo === 'cheio' ? x.corpo : x.corpo.split(/(?<=\.)\s/).slice(0, 2).join(' ')) : x.linha;
+    var selo = x.jogador ? '<span class="selo ' + (tom === 'pos' ? 'good' : tom === 'neg' ? 'bad' : '') + '">' + (tom === 'pos' ? 'a seu favor' : tom === 'neg' ? 'contra você' : 'neutra') + '</span>' : '';
+    var st = '--marca:' + v.cor + ';' + (v.tinta ? '--tinta:' + v.tinta + ';' : '');
+    if (v.forma === 'digital') {
+      return '<article class="frente digital" style="' + st + '"><div class="browser"><i></i><i></i><i></i><span class="url">🔒 ' + esc(v.url || slug(x.jornal)) + '/' + (cat === 'mundo' ? 'mundo' : 'politica') + '/' + String(h0 % 99999) + '</span></div>' +
+        '<header class="site"><b>' + esc(x.jornal) + '</b><span>☰</span></header><div class="site-corpo"><span class="urgente">' + (Math.abs(x.tom) > 1 ? 'Urgente' : esc(chapeu)) + '</span><h3>' + esc(x.manchete) + '</h3><p class="sub">' + esc(x.linha) + '</p>' +
+        '<span class="meta">Por ' + esc(autor) + ' · atualizado há ' + (1 + h0 % 9) + ' h</span>' + ilustra(cena, h0) + '<p class="lead">' + esc(lead) + '</p><div class="share"><span>↗ Compartilhar</span><span>💬 ' + (40 + h0 % 900) + '</span></div>' + selo + '</div></article>';
+    }
+    if (v.forma === 'tv') {
+      return '<article class="frente tv" style="' + st + '"><div class="tela">' + ilustra(cena, h0) + '<span class="bug">' + esc(x.jornal) + '</span><span class="aovivo">● AO VIVO</span><div class="gc"><span class="gc-tag">' + (Math.abs(x.tom) > 1 ? 'URGENTE' : esc(chapeu).toUpperCase()) + '</span><b>' + esc(x.manchete) + '</b></div><div class="ticker-tv"><span>' + esc(x.linha) + '</span></div></div>' +
+        '<div class="tv-corpo"><p class="lead">' + esc(lead) + '</p><span class="meta">' + esc(autor) + ' · ' + esc(CARGO_JOR[cat]) + '</span>' + selo + '</div></article>';
+    }
+    var cls = 'frente impresso ' + v.forma;
+    return '<article class="' + cls + '" style="' + st + '"><header class="cab"><span class="cab-nome">' + esc(x.jornal) + '</span></header><div class="cab-faixa"><span>' + (v.forma === 'revista' ? 'Edição ' + (1800 + h0 % 900) : 'Nº ' + U.fmt(20000 + x.t * 30 + h0 % 30)) + (pc ? ' · ' + esc(pc.def.nome) : '') + '</span><span>' + dataTxt + '</span></div>' +
+      '<div class="frente-corpo"><span class="tarja">' + esc(chapeu) + '</span><h3>' + esc(x.manchete) + '</h3>' + ilustra(cena, h0) + '<p class="legenda">' + esc((LEGENDA[cena] || LEGENDA[cat])[h0 % 2]) + '</p><p class="lead">' + esc(lead) + '</p>' +
+      '<span class="byline">' + esc(autor) + ' · ' + esc(CARGO_JOR[cat]) + '</span><p class="veredito-j"><b>' + esc(x.jornal) + ' diz:</b> ' + esc(ver) + '.</p>' + selo + '</div></article>';
+  }
+
+  // Briefing do mês: as capas do país, uma por vez (deslize para ler ou pular)
+  function briefingHTML(G, itens) {
+    var porJ = {}, lista = [];
+    itens.forEach(function (x) { if (!porJ[x.jornal]) { porJ[x.jornal] = 1; lista.push(x); } });
+    lista.sort(function (a, b) { return b.t - a.t || (b.jogador ? 1 : 0) - (a.jogador ? 1 : 0) || (a.escopo === 'nacional' ? -1 : 1); });
+    lista = lista.slice(0, 8);
+    if (!lista.length) return '';
+    UI.deck = lista.map(function (x) { return x.id; });
+    var i = U.clamp(UI.deckI || 0, 0, lista.length);
+    if (i >= lista.length) return '<section class="briefing fim"><span class="eyebrow">Briefing do mês</span><h3>Você leu as ' + lista.length + ' capas.</h3><button class="btn" data-a="deckReiniciar">Ver de novo</button></section>';
+    var x = lista[i];
+    return '<section class="briefing"><div class="brief-h"><div><span class="eyebrow ouro">' + U.MESES_LONGOS[U.mes(G.t)] + ' ' + U.ano(G.t) + ' · briefing do mês</span><h2>As capas do mês</h2><span class="small muted">Deslize para a direita para ler · para a esquerda para pular</span></div><b class="cont">' + (i + 1) + ' / ' + lista.length + '</b></div>' +
+      '<div class="deck"><div class="deck-sombra"></div><div class="deck-sombra s2"></div><div class="deck-card" data-id="' + x.id + '">' + frenteHTML(G, x, 'deck') + '</div></div>' +
+      '<div class="deck-bts"><button class="btn" data-a="deckPular">← Pular</button><button class="btn primary" data-a="deckLer" data-v="' + x.id + '">Ler a matéria →</button></div></section>';
+  }
+  function modalMateria(G, m) {
+    var x = (G.jornal || []).filter(function (y) { return y.id === m.id; })[0]; if (!x) return '';
+    var outras = (G.jornal || []).filter(function (y) { return y.jornal === x.jornal && y.id !== x.id; }).slice(0, 3);
+    return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal leitura" role="dialog" aria-modal="true" aria-label="Matéria"><div class="modal-h"><span class="eyebrow">' + esc(x.jornal) + '</span><button class="btn sm ghost" data-a="fechar">Fechar</button></div><div class="modal-b">' + frenteHTML(G, x, 'cheio') +
+      (outras.length ? '<div class="stack"><span class="eyebrow">Mais em ' + esc(x.jornal) + '</span>' + outras.map(function (y) { return '<button class="link" data-a="lerMateria" data-v="' + y.id + '">' + esc(y.manchete) + '</button>'; }).join('') + '</div>' : '') + '</div></div></div>';
+  }
+  // gestos: arrastar o cartão do briefing
+  function iniciaGestos() {
+    var ini = null, card = null;
+    document.addEventListener('pointerdown', function (e) { var c = e.target.closest && e.target.closest('.deck-card'); if (!c) return; card = c; ini = { x: e.clientX, y: e.clientY }; c.style.transition = 'none'; });
+    document.addEventListener('pointermove', function (e) { if (!card || !ini) return; var dx = e.clientX - ini.x; if (Math.abs(dx) < 6) return; card.style.transform = 'translateX(' + dx + 'px) rotate(' + (dx / 25) + 'deg)'; card.classList.toggle('ler', dx > 60); card.classList.toggle('pular', dx < -60); });
+    function solta(e) {
+      if (!card || !ini) return; var dx = e.clientX - ini.x, c = card; card = null; ini = null;
+      c.style.transition = 'transform .25s ease, opacity .25s';
+      if (dx > 90) { c.style.transform = 'translateX(120%) rotate(12deg)'; c.style.opacity = '0'; setTimeout(function () { UI.modal = { tipo: 'materia', id: c.dataset.id }; UI.deckI = (UI.deckI || 0) + 1; render(); }, 200); }
+      else if (dx < -90) { c.style.transform = 'translateX(-120%) rotate(-12deg)'; c.style.opacity = '0'; setTimeout(function () { UI.deckI = (UI.deckI || 0) + 1; render(); }, 200); }
+      else { c.style.transform = ''; c.classList.remove('ler', 'pular'); }
+    }
+    document.addEventListener('pointerup', solta); document.addEventListener('pointercancel', solta);
   }
 
   // ================= Imprensa (banca de jornais) =================
@@ -1093,6 +1256,10 @@ PG.ui = (function () {
     var opcoesP = PG.mundo.todos(G).map(function (x) { return '<option value="' + x.id + '"' + (x.id === sel ? ' selected' : '') + '>' + x.def.bandeira + ' ' + esc(x.def.nome) + '</option>'; }).join('');
     var h = '<div class="sec-head"><div><span class="eyebrow">Banca de jornais</span><h2>Imprensa</h2></div><select id="imp-pais" class="sel-compacto" aria-label="País"><option value="intl"' + (sel === 'intl' ? ' selected' : '') + '>🌐 Imprensa internacional</option>' + opcoesP + '</select></div>';
     h += '<div class="chips" role="tablist">' + [['todos', 'Capas'], ['nacional', 'Nacionais'], ['regional', 'Regionais'], ['mim', 'Sobre você'], ['agencia', 'Agência']].map(function (x) { return '<button class="chip' + (esc0 === x[0] ? ' on' : '') + '" data-a="impEscopo" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var itens0 = (G.jornal || []).filter(function (x) { if (esc0 === 'mim') return x.jogador; if (sel === 'intl') return x.escopo === 'internacional'; return x.pais === sel; });
+    var chaveDeck = G.t + '|' + sel + '|' + esc0;
+    if (UI.deckChave !== chaveDeck) { UI.deckChave = chaveDeck; UI.deckI = 0; }
+    if ((esc0 === 'todos' || esc0 === 'mim') && itens0.length) { var rec0 = itens0.filter(function (x) { return x.t >= G.t - 1; }); h += briefingHTML(G, rec0.length >= 3 ? rec0 : itens0); }
     // sua imagem
     var meus = (G.jornal || []).filter(function (x) { return x.jogador && x.t >= G.t - 2; });
     var alc = PG.imprensa.alcanceJogador(G, 0), nomeAlc = ['ninguém cobre você ainda', 'só a imprensa regional', 'imprensa regional e alguns nacionais', 'grandes jornais nacionais', 'imprensa nacional e internacional'][U.clamp(alc, 0, 4)];
@@ -1115,17 +1282,9 @@ PG.ui = (function () {
     var porJornal = {};
     itens.forEach(function (x) { var k = x.jornal + '|' + (x.regiao || ''); (porJornal[k] = porJornal[k] || []).push(x); });
     var ks = Object.keys(porJornal).sort(function (a, b) { return porJornal[b][0].t - porJornal[a][0].t || porJornal[b].length - porJornal[a].length; }).slice(0, 24);
-    h += '<div class="banca">' + ks.map(function (k) {
-      var xs = porJornal[k], j = xs[0];
-      var linha = j.lean < -0.3 ? 'centro-esquerda' : j.lean > 0.3 ? 'centro-direita' : 'centro';
-      var pc = PG.mundo.pais(G, j.origem || j.pais);
-      return '<article class="jornal"><header class="mast"><span class="mast-nome">' + esc(j.jornal) + '</span><div class="mast-linha"><span>' + esc(j.escopo === 'regional' ? (j.regiao || 'Regional') : j.escopo === 'internacional' ? 'Internacional' : 'Edição nacional') + '</span><span>' + U.dataLonga(j.t) + '</span><span>' + linha + '</span></div></header>' +
-        xs.slice(0, 4).map(function (x, i) {
-          var cat = PG.imprensa.categoria ? PG.imprensa.categoria(x.manchete) : 'geral';
-          var selo = x.jogador ? '<span class="selo ' + (x.tom > 0.3 ? 'good' : x.tom < -0.3 ? 'bad' : '') + '">' + (x.tom > 0.3 ? 'a seu favor' : x.tom < -0.3 ? 'contra você' : 'neutra') + '</span>' : '';
-          if (i === 0) return '<div class="materia principal"><span class="chapeu">' + esc(j.escopo === 'internacional' && pc ? pc.def.nome : CHAPEU[cat] || 'Geral') + (x.ia ? ' · redação IA' : '') + '</span><h3 class="manchete">' + esc(x.manchete) + '</h3><p class="linha-fina">' + esc(x.linha) + '</p>' + (x.corpo ? '<p class="corpo capitular">' + esc(x.corpo) + '</p>' : '') + selo + '</div>';
-          return '<div class="materia"><span class="chapeu">' + esc(CHAPEU[cat] || 'Geral') + ' · ' + U.data(x.t) + '</span><h4 class="manchete">' + esc(x.manchete) + '</h4><p class="linha-fina">' + esc(x.linha) + '</p>' + (x.corpo ? '<details><summary>Ler a matéria</summary><p class="corpo">' + esc(x.corpo) + '</p></details>' : '') + selo + '</div>';
-        }).join('') + '</article>';
+    h += '<h3 class="banca-tit">Todas as capas</h3><div class="banca">' + ks.map(function (k) {
+      var xs = porJornal[k];
+      return '<div class="banca-i"><div class="toca" data-a="lerMateria" data-v="' + xs[0].id + '">' + frenteHTML(G, xs[0], 'banca') + '</div>' + (xs.length > 1 ? '<div class="mais-mat"><span class="eyebrow">Também nesta edição</span>' + xs.slice(1, 4).map(function (y) { return '<button class="link" data-a="lerMateria" data-v="' + y.id + '">' + esc(y.manchete) + '</button>'; }).join('') + '</div>' : '') + '</div>';
     }).join('') + '</div>';
     return h;
   }
@@ -1419,6 +1578,7 @@ PG.ui = (function () {
   function onChange(e) {
     if (e.target.id === 'eco-pais') { UI.ecoPais = e.target.value; render(); }
     if (e.target.id === 'imp-pais') { UI.impPais = e.target.value; render(); }
+    if (e.target.id === 'dossie-pais') { UI.dossie = e.target.value; if (UI.modal && UI.modal.tipo === 'dossie') UI.modal.id = e.target.value; render(); }
     if (e.target.id === 'opt-apuracao') { try { localStorage.setItem('pg_ver_apuracao', e.target.checked ? '1' : '0'); } catch (err) { /* sem armazenamento */ } toast(e.target.checked ? 'Você vai assistir às apurações.' : 'Resultados direto no resumo do mês.'); }
   }
   var buscaTimer;
@@ -1454,6 +1614,7 @@ PG.ui = (function () {
       cap.App.addListener('pause', function () { if (PG.G) PG.jogo.salvar(PG.G); });
     }
     document.addEventListener('click', onClick);
+    iniciaGestos();
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
     document.addEventListener('keydown', function (e) {

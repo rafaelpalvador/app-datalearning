@@ -57,6 +57,7 @@ PG.imprensa = (function () {
       var it = { id: U.uid('n'), t: G.t, pais: s.escopo === 'internacional' ? 'intl' : ev.pais, origem: ev.pais, jornal: s.j.nome, lean: s.j.lean, escopo: s.escopo, regiao: s.escopo === 'regional' ? ev.regiao : null,
         manchete: titulo(ev, s, tom), linha: U.pick(LINHAS[categoria(ev.txt)][chave]), tom: Math.round(U.clamp(tom, -2, 2) * 10) / 10, jogador: !!ev.jogador, evId: ev.id || null };
       it.corpo = corpo(G, ev, s, tom, categoria(ev.txt));
+      it.tipo = s.j.tipo; var cj = G.paises[ev.pais]; it.autor = U.nome(cj && cj.def ? cj.def.lang : 'en');
       return it;
     });
     G.jornal = G.jornal || [];

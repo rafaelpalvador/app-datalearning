@@ -6,7 +6,7 @@ const css = fs.readFileSync(path.join(raiz, 'css/style.css'), 'utf8');
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
 const js = scripts.map(s => '// ---- ' + s + '\n' + fs.readFileSync(path.join(raiz, s), 'utf8')).join('\n');
 const fragmento = process.argv.includes('--fragmento');
-const fontes = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&family=Old+Standard+TT:wght@700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400&display=swap">';
+const fontes = '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&family=Old+Standard+TT:wght@700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400&family=UnifrakturMaguntia&display=swap">';
 const corpo = '<style>\n' + css + '\n</style>\n<div id="app"></div>\n<script>\n' + js.replace(/<\/script/gi, '<\\/script') + '\nPG.ui.iniciar(document.getElementById("app"));\n</script>\n';
 const saida = fragmento
   ? '<title>Mandato</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n' + fontes + '\n' + corpo

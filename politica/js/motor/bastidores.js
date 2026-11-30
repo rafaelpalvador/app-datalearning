@@ -555,6 +555,7 @@ PG.bast = (function () {
     var e = c.eco, p = G.jogador;
     return c.def.nome + ', ' + U.dataLonga(G.t) + '. Governo: ' + c.gov.chefe + ' (' + sigla(c, c.gov.chefePartido) + '), aprovação ' + Math.round(c.aprov) + '%, base ' + c.gov.coal.map(function (x) { return sigla(c, x); }).join(', ') +
       '. Economia: PIB ' + U.fmt(e.cres, 1) + '%, inflação ' + U.fmt(e.inf, 1) + '%, desemprego ' + U.fmt(e.des, 1) + '%, dívida ' + U.fmt(e.divida, 0) + '% do PIB.' +
+      (PG.PERFIS && PG.PERFIS[c.id] ? ' Realidade do país: ' + PG.PERFIS[c.id].ia : '') +
       (p ? ' O jogador: ' + p.nome + ' (' + sigla(c, p.partido) + ', ' + K().tituloAtual(p) + ', ideologia ' + U.byId(PG.IDEOLOGIAS, p.ideo).nome + ', popularidade ' + Math.round(p.pop) + ', prestígio ' + Math.round(p.prest) + ', reputação ' + Math.round(p.rep) + ').' : '');
   }
 
