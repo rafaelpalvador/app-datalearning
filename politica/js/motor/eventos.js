@@ -45,7 +45,7 @@ PG.eventos = (function () {
       cargo_alvo: U.pick(['o Senado', 'o governo do estado', 'a prefeitura da capital', 'deputado federal']), chefe: c.gov.chefe
     };
   }
-  function preencher(txt, ctx) { return String(txt || '').replace(/\{(\w+)\}/g, function (m, k) { return ctx[k] != null ? ctx[k] : m; }); }
+  function preencher(txt, ctx) { return String(txt || '').replace(/\{(\w+)\}/g, function (m, k) { return ctx[k] != null ? ctx[k] : m; }).replace(/\b([OoAa]) ([OA]) (?=[A-ZÁÉÍÓÚ])/g, '$2 '); } // "O O Globo" → "O Globo"
 
   function materializar(G, ev, ctx) {
     var p = G.jogador, c = G.paises[p.pais];
@@ -104,6 +104,7 @@ PG.eventos = (function () {
     if (ef.rivalRel && ctx.rivalId) ef.npc[ctx.rivalId] = ef.rivalRel;
     delete ef.aliadoRel; delete ef.rivalRel;
     if (ef.noticia && ef.noticia.txt) ef.noticia.txt = preencher(ef.noticia.txt, ctx);
+    if (typeof ef.vice === 'string') ef.vice = preencher(ef.vice, ctx);
     var efeitos = PG.mestre.aplicar(G, ef, a.titulo);
     if (r.seguir) G.evAgendados = (G.evAgendados || []).concat([{ id: r.seguir[0], t: G.t + r.seguir[1], ctx: ctx }]);
     var txt = preencher(r.txt, ctx);
@@ -112,5 +113,5 @@ PG.eventos = (function () {
     return { msg: txt + (efeitos ? ' → ' + efeitos : ''), resultado: txt, efeitos: efeitos, desdobramento: !!r.seguir };
   }
 
-  return { mes: mes, escolher: escolher, papeis: papeis, materializar: materializar, rolar: rolar };
+  return { mes: mes, escolher: escolher, papeis: papeis, materializar: materializar, rolar: rolar, contexto: contexto };
 })();

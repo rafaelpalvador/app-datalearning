@@ -92,7 +92,7 @@ PG.imprensa = (function () {
     var c = (PG.mundo.pais && PG.mundo.pais(G, ev.pais)) || G.paises[ev.pais] || null, fr = [], lado = tom >= 0 ? 'pos' : 'neg';
     var lugar = s.escopo === 'regional' && ev.regiao ? ev.regiao : nomePais(c);
     var abre = capitaliza(lugar) + ', ' + U.dataLonga(G.t) + ' — ';
-    var ctx = contextoFato(G, ev, c, cat);
+    var ctx = ''; try { ctx = contextoFato(G, ev, c, cat); } catch (e) { ctx = ''; } // governo em formação etc.
     // o fato já está na manchete: o corpo abre pelo contexto; só repete o fato quando a manchete o resumiu demais
     var man = titulo(ev, s, tom);
     if (!ctx || man.length < String(ev.txt).length * 0.6) fr.push(abre + limpar(ev.txt)); else ctx = abre + ctx;
@@ -191,5 +191,5 @@ PG.imprensa = (function () {
     }, function () { /* fica a versão procedural */ });
   }
 
-  return { redacaoMes: redacaoMes, alcanceJogador: alcanceJogador, cobrir: cobrir, deNoticia: deNoticia, reescrever: reescrever, jornaisPais: jornaisPais, regionais: regionais };
+  return { categoria: categoria, redacaoMes: redacaoMes, alcanceJogador: alcanceJogador, cobrir: cobrir, deNoticia: deNoticia, reescrever: reescrever, jornaisPais: jornaisPais, regionais: regionais };
 })();

@@ -61,6 +61,9 @@ PG.mestre = (function () {
         partes.push('"' + PG.leg.nomeProjeto(b) + '" ' + (dd > 0 ? 'ganha' : 'perde') + ' apoio');
       }
     }
+    if (ef.campanha && p.candidatura) { var dc = Math.round(n(ef.campanha, 15)); p.campanha = U.clamp((p.campanha || 0) + dc, 0, 100); partes.push('campanha ' + U.sinal(dc, 0)); }
+    if (ef.vice && PG.corrida) { var tv = PG.corrida.defineVice(G, ef.vice); if (tv) partes.push(tv); }
+    if (ef.apoio2t && PG.corrida) { var ta = PG.corrida.apoioJogador(G, ef.apoio2t); if (ta) partes.push(ta); }
     if (ef.aprovGov) c.aprovExtra = (c.aprovExtra || 0) + n(ef.aprovGov, 4);
     if (ef.mercado) c.confExtra = (c.confExtra || 0) + n(ef.mercado, 8);
     if (ef.noticia && ef.noticia.txt) PG.mundo.noticia(G, c.id, String(ef.noticia.txt).slice(0, 220), 'jogador', { valencia: n(ef.noticia.valencia, 2) });

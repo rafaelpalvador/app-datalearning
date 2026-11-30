@@ -25,18 +25,25 @@ PG.eleicoes = (function () {
     return res;
   }
 
-  // Intenção de voto por partido
-  function votos(G, c) {
+  // Força estrutural de um partido (sem sorteio): voto anterior, avaliação do governo, ondas de opinião
+  function forcaPartido(G, c, p) {
     var j = G.jogador, maj = c.def.camara.total;
+    var atual = p.voto || p.cad / maj * 100;
+    var base = Math.max(0.4, atual * 0.6 + (p.voto0 != null ? p.voto0 : atual) * 0.4);
+    var gov = c.gov.coal.indexOf(p.id) >= 0;
+    var lider = c.gov.chefePartido === p.id;
+    var sw = (c.aprov - 42) / 100 * (lider ? 1.3 : gov ? 0.7 : -0.35);
+    sw += (G.tend[p.ideo] || 0);
+    if (j && j.pais === c.id && j.partido === p.id) sw += U.clamp((j.fama / 100) * ((j.pop - 45) / 100) * (j.lider ? 1.2 : 0.4), -0.2, 0.22);
+    return base * Math.exp(sw);
+  }
+  // Intenção de voto por partido. Com corrida acompanhada por pesquisas, o resultado segue a tendência delas
+  // (o erro da urna em relação às pesquisas fica menor que o de uma eleição sem acompanhamento).
+  function votos(G, c) {
+    var mom = PG.corrida ? PG.corrida.momPartidos(G, c) : null;
+    var ruido = mom ? 0.07 : 0.13;
     return c.partidos.map(function (p) {
-      var atual = p.voto || p.cad / maj * 100;
-      var base = Math.max(0.4, atual * 0.6 + (p.voto0 != null ? p.voto0 : atual) * 0.4);
-      var gov = c.gov.coal.indexOf(p.id) >= 0;
-      var lider = c.gov.chefePartido === p.id;
-      var sw = (c.aprov - 42) / 100 * (lider ? 1.3 : gov ? 0.7 : -0.35);
-      sw += (G.tend[p.ideo] || 0) + U.gauss() * 0.13;
-      if (j && j.pais === c.id && j.partido === p.id) sw += (j.fama / 100) * ((j.pop - 45) / 100) * (j.lider ? 1.2 : 0.4);
-      return { id: p.id, v: base * Math.exp(sw) };
+      return { id: p.id, v: forcaPartido(G, c, p) * Math.exp(U.gauss() * ruido + (mom && mom[p.id] || 0)) };
     });
   }
 
@@ -74,6 +81,7 @@ PG.eleicoes = (function () {
     var ml = PG.mapa.apurar(G, c, top);
     c.ultimaEleicaoLeg = { t: G.t, tipo: 'legislativa', cargo: c.def.camara.nome, mapa: ml.regs.length ? PG.mapa.resumo(ml, c) : null };
     c.ultimaEleicao = { t: G.t, tipo: 'legislativa', res: r };
+    if (PG.corrida) PG.corrida.fimLegislativa(G, c, r, ml, antes);
     PG.elenco.aposentadoriaEleitoral(G, c);
     PG.bast.atualizaAposEleicao(G, c);
   }
@@ -81,7 +89,7 @@ PG.eleicoes = (function () {
   // Eleição presidencial (NPC ou com o jogador)
   function presidencial(G, c, cargo) {
     var j = G.jogador;
-    var cands = candidatosPres(G, c, cargo);
+    var cands = (PG.corrida && PG.corrida.candidatosFinais(G, c, cargo)) || candidatosPres(G, c, cargo);
     var turnos = cargo.turnos || 1;
     var m1 = PG.mapa.apurar(G, c, cands), mapa2 = null, evs = null;
     var mapa1 = PG.mapa.resumo(m1, c);
@@ -95,14 +103,23 @@ PG.eleicoes = (function () {
       mapa1.ev = evs;
     } else if (turnos === 2) {
       var precisa2 = cargo.ballotageAR ? !(r1[0].pct >= 45 || (r1[0].pct >= 40 && r1[0].pct - r1[1].pct >= 10)) : r1[0].pct < 50;
+      if (precisa2 && PG.corrida && PG.corrida.ativa(G, c, cargo.id)) {
+        // a campanha do 2º turno dura um mês: apoios, debate e pesquisas antes da votação
+        var tr = transferencia(r1, r1[0], r1[1]);
+        c.segundo = { t: G.t + 1, cargo: cargo.id, a: r1[0], b: r1[1], va: tr.va, vb: tr.vb, r1: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, partido: x.partido, pos: x.pos, pct: x.pct, jogador: !!x.jogador }; }), mapa1: mapa1, t1: G.t };
+        txt = '1º turno: ' + r1.slice(0, 3).map(function (x) { return x.nome + ' ' + U.fmt(x.pct, 1) + '%'; }).join(', ') + '. ' + r1[0].nome + ' e ' + r1[1].nome + ' disputam o 2º turno.';
+        PG.mundo.noticia(G, c.id, 'Eleição para ' + cargo.titulo + ': ' + txt, 'eleicao');
+        var pc1 = cands.filter(function (x) { return x.jogador; })[0];
+        if (pc1 && pc1 !== r1[0] && pc1 !== r1[1]) PG.carreira.resultadoEleicao(G, j, cargo, false, pc1.pct, txt);
+        else if (pc1) j.candidatura.t = G.t + 1;
+        PG.corrida.abreSegundo(G, c, cargo, r1, m1, txt);
+        c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cargo: cargo.titulo, cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: mapa1, mapa2: null, colegio: false, segundoPendente: true };
+        c.ultimaPres = c.ultimaEleicao;
+        return;
+      }
       if (precisa2) {
         var a = r1[0], b = r1[1];
-        var va = a.pct, vb = b.pct;
-        r1.slice(2).forEach(function (x) {
-          var da = dist(x.pos, a.pos), db = dist(x.pos, b.pos);
-          var pa = db / (da + db + 1);
-          va += x.pct * pa * 0.85; vb += x.pct * (1 - pa) * 0.85;
-        });
+        var tr0 = transferencia(r1, a, b), va = tr0.va, vb = tr0.vb;
         va *= Math.exp(U.gauss() * 0.04); vb *= Math.exp(U.gauss() * 0.04);
         var fin = [{ nome: a.nome, sigla: a.sigla, partido: a.partido, pos: a.pos, forca: va, jogador: a.jogador }, { nome: b.nome, sigla: b.sigla, partido: b.partido, pos: b.pos, forca: vb, jogador: b.jogador }];
         var m2 = PG.mapa.apurar(G, c, fin);
@@ -114,14 +131,56 @@ PG.eleicoes = (function () {
       } else txt = venc.nome + ' (' + venc.sigla + ') vence já no 1º turno com ' + U.fmt(venc.pct, 1) + '%.';
     } else txt = venc.nome + ' (' + venc.sigla + ') vence com ' + U.fmt(venc.pct, 1) + '%.';
     PG.mundo.noticia(G, c.id, 'Eleição para ' + cargo.titulo + ': ' + txt, 'eleicao');
-    var ganhouJogador = !!venc.jogador;
     var playerCand = cands.filter(function (x) { return x.jogador; })[0];
+    c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cargo: cargo.titulo, cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: mapa1, mapa2: mapa2, colegio: !!evs };
+    c.ultimaPres = c.ultimaEleicao;
+    if (PG.corrida) PG.corrida.fimPres(G, c, cargo, { cands: r1, m: m1, evs: evs, venc: venc, txt: txt, segundo: !!mapa2, vf: venc.segundo });
+    empossa(G, c, cargo, venc, txt, playerCand);
+  }
+
+  // Votos do 3º colocado em diante migram para o finalista mais próximo ideologicamente
+  function transferencia(r1, a, b) {
+    var va = a.pct, vb = b.pct;
+    r1.slice(2).forEach(function (x) {
+      var da = dist(x.pos, a.pos), db = dist(x.pos, b.pos);
+      var pa = db / (da + db + 1);
+      va += x.pct * pa * 0.85; vb += x.pct * (1 - pa) * 0.85;
+    });
+    return { va: va, vb: vb };
+  }
+
+  // 2º turno disputado no mês seguinte ao 1º
+  function segundoTurno(G, c) {
+    var s2 = c.segundo, j = G.jogador; c.segundo = null;
+    var cargo = PG.carreira.cargoDef(c.id, s2.cargo);
+    var f = PG.corrida.forcas2(G, c, s2);
+    var va = f.va * Math.exp(U.gauss() * 0.035), vb = f.vb * Math.exp(U.gauss() * 0.035);
+    var a = s2.a, b = s2.b;
+    var fin = [{ nome: a.nome, sigla: a.sigla, partido: a.partido, pos: a.pos, forca: va, jogador: a.jogador }, { nome: b.nome, sigla: b.sigla, partido: b.partido, pos: b.pos, forca: vb, jogador: b.jogador }];
+    var m2 = PG.mapa.apurar(G, c, fin), mapa2 = null;
+    if (m2.regs.length) { va = fin[0].pct; vb = fin[1].pct; mapa2 = PG.mapa.resumo(m2, c); }
+    var pa2 = va / (va + vb) * 100;
+    var venc = pa2 >= 50 ? a : b, vf = Math.max(pa2, 100 - pa2);
+    venc.segundo = vf;
+    var txt = '2º turno: ' + venc.nome + ' (' + venc.sigla + ') vence com ' + U.fmt(vf, 1) + '% dos votos válidos, contra ' + U.fmt(100 - vf, 1) + '% de ' + (venc === a ? b : a).nome + '.';
+    PG.mundo.noticia(G, c.id, 'Eleição para ' + cargo.titulo + ': ' + txt, 'eleicao');
+    c.ultimaEleicao = { t: s2.t1, tipo: 'presidencial', cargo: cargo.titulo, cands: s2.r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: s2.mapa1, mapa2: mapa2, colegio: false, t2: G.t };
+    c.ultimaPres = c.ultimaEleicao;
+    PG.corrida.fimSegundo(G, c, cargo, { fin: fin, m: m2, venc: venc, txt: txt, pa: pa2 });
+    var playerCand = fin.filter(function (x) { return x.jogador; })[0];
+    if (playerCand) playerCand.pct = playerCand === fin[0] ? pa2 : 100 - pa2;
+    empossa(G, c, cargo, venc, txt, playerCand);
+  }
+
+  function empossa(G, c, cargo, venc, txt, playerCand) {
+    var j = G.jogador, chefeAntes = c.gov.chefe;
+    var ganhouJogador = !!venc.jogador;
     if (playerCand) PG.carreira.resultadoEleicao(G, j, cargo, ganhouJogador, playerCand.pct, txt);
     // posse
     var chefeAmbos = cargo.tipo === 'chefe_ambos';
     if (chefeAmbos) {
-      c.gov.mandatosSeguidos = venc.nome === c.gov.chefe ? (c.gov.mandatosSeguidos || 1) + 1 : 1;
-      if (venc.nome !== c.gov.chefe) c.gov.vice = U.nome(c.def.lang);
+      c.gov.mandatosSeguidos = venc.nome === chefeAntes ? (c.gov.mandatosSeguidos || 1) + 1 : 1;
+      if (venc.nome !== chefeAntes) c.gov.vice = venc.vice || U.nome(c.def.lang);
       c.gov.chefe = venc.nome; c.gov.chefeEstado = venc.nome; c.gov.chefePartido = venc.partido; c.gov.desde = G.t;
       c.aprov = 52; c.pedidoImpeachment = false;
       PG.mundo.coalizaoPresidencial(G, c, venc.partido);
@@ -135,8 +194,6 @@ PG.eleicoes = (function () {
         nomeiaPMFranca(G, c, venc.partido);
       }
     }
-    c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cargo: cargo.titulo, cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: mapa1, mapa2: mapa2, colegio: !!evs };
-    c.ultimaPres = c.ultimaEleicao;
   }
 
   function nomeiaPMFranca(G, c, partidoPres) {
@@ -161,6 +218,21 @@ PG.eleicoes = (function () {
 
   function dist(a, b) { return Math.abs(a.e - b.e) + Math.abs(a.s - b.s) * 0.8 + Math.abs(a.g - b.g) * 0.5; }
 
+  // Base de cada candidato: votos do próprio partido + eleitores dos partidos sem candidato, que migram
+  // para o candidato ideologicamente mais próximo (é assim que o centrão e os nanicos se dividem)
+  function campos(G, c, cs) {
+    var tot = c.def.camara.total, com = {};
+    cs.forEach(function (x) { com[x.partido] = 1; });
+    var base = cs.map(function (x) { var p = U.byId(c.partidos, x.partido); return p ? (p.voto || p.cad / tot * 100) : 2; });
+    c.partidos.forEach(function (p) {
+      if (com[p.id]) return;
+      var v = p.voto || p.cad / tot * 100;
+      var w = cs.map(function (x) { var px = x.pos || (U.byId(c.partidos, x.partido) || p).pos; return Math.exp(-dist(p.pos, px) / 22); }), sw = U.sum(w);
+      cs.forEach(function (x, i) { base[i] += v * 0.85 * w[i] / sw; });
+    });
+    return base;
+  }
+
   function candidatosPres(G, c, cargo) {
     var j = G.jogador;
     var tot = c.def.camara.total;
@@ -168,13 +240,12 @@ PG.eleicoes = (function () {
     var lista = [];
     var usados = {};
     var temJogador = j && j.pais === c.id && j.candidatura && j.candidatura.cargo === cargo.id && j.candidatura.t === G.t;
-    ord.slice(0, 5).forEach(function (p, i) {
-      if (i >= 4 && U.chance(0.5)) return;
-      if (c.id === 'us' && i > 1) return;
-      var forca = (p.voto || p.cad / tot * 100) + 8 / (i + 1);
-      if (p.ideo === 'centrao' && c.id === 'br') forca *= 0.5; // centrão raramente lança candidato
+    var sel = ord.slice(0, 5).filter(function (p, i) { return !(i >= 4 && U.chance(0.5)) && !(c.id === 'us' && i > 1) && !(p.ideo === 'centrao' && c.id === 'br' && !U.chance(0.25)); });
+    var bases = campos(G, c, sel.map(function (p) { return { partido: p.id }; }));
+    sel.forEach(function (p, i) {
+      var forca = bases[i] + 4 / (i + 1);
       var gov = c.gov.chefePartido === p.id;
-      if (gov) forca *= 0.7 + c.aprov / 75;
+      if (gov) forca *= Math.exp((c.aprov - 45) / 60);
       var jogador = temJogador && p.id === j.partido;
       var nome = jogador ? j.nome : PG.elenco.candidatoPartido(G, c, p, cargo);
       if (!jogador && j && nome === j.nome) nome = U.nome(c.def.lang);
@@ -202,6 +273,8 @@ PG.eleicoes = (function () {
 
   function checa(G, c) {
     var d = c.def;
+    if (c.segundo && c.segundo.t === G.t) segundoTurno(G, c);
+    if (PG.corrida && G.jogador && G.jogador.pais === c.id) PG.corrida.segundoJogador(G, c);
     for (var key in c.eleicoes) {
       if (c.eleicoes[key] !== G.t) continue;
       c.eleicoes[key] = G.t + d.cal[key].cada;
@@ -259,5 +332,5 @@ PG.eleicoes = (function () {
     for (var k in G.paises) if (G.paises[k].ue && j && j.pais === k) PG.carreira.eleicoesCargosJogador(G, j, G.paises[k], 'europeia');
   }
 
-  return { checa: checa, dhondt: dhondt, votos: votos, europeias: europeias, candidatosPres: candidatosPres, forcaJogador: forcaJogador, dist: dist };
+  return { checa: checa, dhondt: dhondt, votos: votos, forcaPartido: forcaPartido, campos: campos, transferencia: transferencia, europeias: europeias, candidatosPres: candidatosPres, forcaJogador: forcaJogador, dist: dist };
 })();

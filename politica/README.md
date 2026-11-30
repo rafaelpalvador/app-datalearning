@@ -6,6 +6,14 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.7
+- Eleições com andamento: 8 meses antes de cada eleição abre a corrida, com pré-candidatos, pesquisas mensais de institutos reais de cada país (Datafolha, Quaest, AtlasIntel, Gallup, Ifop, YouGov…), margem de erro, indecisos e simulações de 2º turno.
+- Calendário de campanha: convenções e escolha do vice, início da propaganda (tempo de TV pelo tamanho das bancadas no Brasil), debates na TV, voto útil na reta final. Quando você é candidato(a), o debate e a escolha do vice viram decisões com vários desfechos.
+- O 2º turno acontece no mês seguinte, com apoios dos derrotados (inclusive o seu, se ficar de fora), novo debate e novas pesquisas.
+- Noite da apuração: contagem região por região ou zona por zona, boca de urna, viradas, estados chamados no mapa, Colégio Eleitoral nos EUA, maiorias possíveis nas eleições parlamentares e, para listas proporcionais, sua votação e a linha de corte do partido. Depois, discurso de vitória ou de derrota.
+- Nova aba Eleições: calendário, corridas em andamento com gráfico das pesquisas, mapa de hoje, sua campanha, apurações para rever e resultados anteriores.
+- Redesenho completo, pensado primeiro para o celular: cabeçalho compacto com seus números numa faixa rolável, navegação por ícones e menu "Mais"; no computador, ficha e navegação na barra lateral. Imprensa virou uma banca de jornais com cabeçalho de jornal, chapéu, manchete, linha fina e corpo da matéria.
+
 ## Novidades da v0.6.1
 - Imprensa com matéria completa: além da manchete e da linha fina, cada notícia tem um corpo de 3 a 4 frases com o fato, o contexto (placar da votação, apoio nas pesquisas, exemplo real, fase da investigação, economia), a reação de fontes conforme a linha editorial do jornal e o ângulo regional, econômico ou internacional.
 - Com a IA ligada (Jornais), a redação de cada jornal reescreve todo mês as matérias principais do seu país com o estilo dele; repercussão e entrevistas também trazem o corpo da matéria.

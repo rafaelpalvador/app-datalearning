@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/data/eventos.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -68,3 +68,6 @@ console.log('Última eleição:', JSON.stringify(c.ultimaPres && c.ultimaPres.ma
 console.log('Orçamento:', JSON.stringify(c.orcAreas), c.orcamento);
 console.log('Acontecimentos resolvidos:', evCount, '| temas recentes:', p.registro.slice(0,40).filter(r=>r.txt.includes(': ')).slice(0,6).map(r=>r.txt.slice(0,90)).join(' || '));
 console.log('Tamanho do save:', (JSON.stringify(G).length/1024).toFixed(0), 'KB', '| erros', erros);
+console.log('Eleições arquivadas:', (G.eleicoesHist||[]).length); (G.eleicoesHist||[]).slice(0, 8).forEach(e => console.log('  ', U.data(e.t), e.titulo, '|', e.txt.slice(0, 140), e.jogador ? (e.ganhou ? '[VENCEU]' : '[PERDEU]') : ''));
+console.log('Apurações guardadas:', (G.apuracoes||[]).length, (G.apuracoes||[]).map(a => a.titulo + ':' + a.frames.length + 'q').join(', '));
+console.log('Corridas:', (G.corridas||[]).map(r => r.titulo + ' ' + r.modo + ' t' + r.t + ' pesq ' + r.pesq.length + (r.encerrada ? ' fim' : '')).join(' | '));

@@ -274,22 +274,30 @@ PG.carreira = (function () {
   }
 
   // ---------- eleições do jogador ----------
-  function chanceLegislativa(G, p, c, d) {
-    var dif = { leg_local: 26, leg_reg: 38, leg_nac: 48, leg_sup: 60, eu_mep: 50 }[d.tipo] || 45;
+  // Índice eleitoral do jogador numa disputa: força (s) contra a dificuldade do cargo (dif). Chance = sigmoide((s - dif) / 7).
+  function indiceEleitoral(G, p, c, d) {
     var pa = U.byId(c.partidos, p.partido);
     var forcaPartido = (pa.voto || pa.cad / c.def.camara.total * 100);
-    var s = p.pop * 0.34 + p.fama * 0.3 + p.campanha * 0.35 + Math.min(18, forcaPartido * 0.7) + (p.fundosCampanha || 0) / 40 + (p.mandato && p.mandato.cargo === d.id ? 6 : 0) - (p.investigado ? 10 : 0) + baseGrupos(p) * 0.08;
-    if (c.def.sistemaEleitoral === 'distrital' || c.id === 'us' || c.id === 'fr') s += (forcaPartido - 25) * 0.5; // distrital depende muito do partido
-    return U.clamp(U.sigmoid((s - dif) / 7), 0.02, 0.98);
+    var s, dif;
+    if (d.tipo.indexOf('exec') === 0) {
+      dif = { exec_local: 36, exec_reg: 52 }[d.tipo] || 55;
+      s = p.pop * 0.4 + p.fama * 0.3 + p.campanha * 0.35 + forcaPartido * 0.5 + (p.fundosCampanha || 0) / 40 - (p.investigado ? 12 : 0) + baseGrupos(p) * 0.1;
+    } else {
+      dif = { leg_local: 26, leg_reg: 38, leg_nac: 48, leg_sup: 60, eu_mep: 50 }[d.tipo] || 45;
+      s = p.pop * 0.34 + p.fama * 0.3 + p.campanha * 0.35 + Math.min(18, forcaPartido * 0.7) + (p.fundosCampanha || 0) / 40 + (p.mandato && p.mandato.cargo === d.id ? 6 : 0) - (p.investigado ? 10 : 0) + baseGrupos(p) * 0.08;
+      if (c.def.sistemaEleitoral === 'distrital' || c.id === 'us' || c.id === 'fr') s += (forcaPartido - 25) * 0.5; // distrital depende muito do partido
+    }
+    return { s: s, dif: dif };
+  }
+  function chanceLegislativa(G, p, c, d) {
+    var x = indiceEleitoral(G, p, c, d);
+    return U.clamp(U.sigmoid((x.s - x.dif) / 7), 0.02, 0.98);
   }
   function baseGrupos(p) { return U.sum(PG.GRUPOS, function (g) { return g.peso * (p.grupos[g.id] || 0); }) / U.sum(PG.GRUPOS, function (g) { return g.peso; }); }
 
   function chanceExecutivo(G, p, c, d) {
-    var dif = { exec_local: 36, exec_reg: 52 }[d.tipo] || 55;
-    var pa = U.byId(c.partidos, p.partido);
-    var forcaPartido = (pa.voto || pa.cad / c.def.camara.total * 100);
-    var s = p.pop * 0.4 + p.fama * 0.3 + p.campanha * 0.35 + forcaPartido * 0.5 + (p.fundosCampanha || 0) / 40 - (p.investigado ? 12 : 0) + baseGrupos(p) * 0.1;
-    return U.clamp(U.sigmoid((s - dif) / 7), 0.02, 0.97);
+    var x = indiceEleitoral(G, p, c, d);
+    return U.clamp(U.sigmoid((x.s - x.dif) / 7), 0.02, 0.97);
   }
 
   function eleicoesCargosJogador(G, p, c, key) {
@@ -301,14 +309,20 @@ PG.carreira = (function () {
       if (d.tipo === 'chefe_ambos' || d.tipo === 'chefe_estado') { /* resolvido em eleicoes.presidencial */ }
       else if (d.acesso === 'indireta') { /* resolvido em eleicaoIndireta */ }
       else {
-        var ch = d.tipo.indexOf('exec') === 0 ? chanceExecutivo(G, p, c, d) : chanceLegislativa(G, p, c, d);
-        var ok = U.rand() < ch;
-        resultadoEleicao(G, p, d, ok, null, 'Chance estimada pelas pesquisas: ' + U.fmt(ch * 100, 0) + '%.');
+        var rr = PG.corrida ? PG.corrida.resolverJogador(G, p, c, d) : null;
+        if (rr && rr.segundo) { p.candidatura.t = G.t + 1; }
+        else if (rr) resultadoEleicao(G, p, d, rr.ok, rr.pct, rr.detalhe);
+        else {
+          var ch = d.tipo.indexOf('exec') === 0 ? chanceExecutivo(G, p, c, d) : chanceLegislativa(G, p, c, d);
+          resultadoEleicao(G, p, d, U.rand() < ch, null, 'Chance estimada pelas pesquisas: ' + U.fmt(ch * 100, 0) + '%.');
+        }
         resolvido = true;
       }
     }
+    // quem disputa a reeleição agora só deixa o cargo quando sair o resultado (inclusive de 2º turno)
+    var disputaMesmo = p.candidatura && p.mandato && p.candidatura.cargo === p.mandato.cargo && p.candidatura.t >= G.t;
     // fim de mandato sem candidatura vitoriosa
-    if (p.mandato && p.mandato.ate <= G.t) {
+    if (p.mandato && p.mandato.ate <= G.t && !disputaMesmo) {
       var dm = cargoDef(p.pais, p.mandato.cargo);
       if (dm.cal === key || dm.tipo === 'eu_mep' && key === 'europeia') {
         var renovou = p.mandato.desde === G.t; // reeleito agora
@@ -321,6 +335,11 @@ PG.carreira = (function () {
     var c = G.paises[p.pais];
     p.candidatura = null;
     var gasto = p.fundosCampanha || 0; p.fundosCampanha = 0; p.campanha = 0; p.campRegiao = {};
+    // mandato que venceu enquanto o resultado era apurado: termina agora (o eleito toma posse em seguida)
+    if (p.mandato && p.mandato.cargo === d.id && p.mandato.ate <= G.t) {
+      if (!ganhou) registro(G, p, 'Seu mandato de ' + d.titulo + ' terminou.');
+      encerra(G, p, 'mandato');
+    }
     if (ganhou) {
       registro(G, p, 'Eleito(a) ' + d.titulo + '! ' + (detalhe || ''));
       PG.mundo.noticia(G, p.pais, p.nome + ' (' + U.byId(c.partidos, p.partido).sigla + ') é eleito(a) ' + d.titulo + '.', 'jogador');
@@ -643,7 +662,7 @@ PG.carreira = (function () {
     FORMACOES: FORMACOES, novoJogador: novoJogador, aplicaEf: aplicaEf, limites: limites, registro: registro, reacaoVoto: reacaoVoto, reacaoJogadorLei: reacaoJogadorLei, reacaoJogadorLeiUE: reacaoJogadorLeiUE,
     leiAprovada: leiAprovada, leiRejeitada: leiRejeitada, posse: posse, encerra: encerra, demitir: demitir, assumeChefeGov: assumeChefeGov, perdeChefeGov: perdeChefeGov, revisaFuncoes: revisaFuncoes,
     eleicoesCargosJogador: eleicoesCargosJogador, resultadoEleicao: resultadoEleicao, eleicaoIndireta: eleicaoIndireta, podeCandidatar: podeCandidatar, candidatar: candidatar,
-    chanceLegislativa: chanceLegislativa, chanceExecutivo: chanceExecutivo, pleitear: pleitear, novaComissao: novaComissao, ganhaUE: ganhaUE, fimMandatoUE: fimMandatoUE,
+    chanceLegislativa: chanceLegislativa, chanceExecutivo: chanceExecutivo, indiceEleitoral: indiceEleitoral, pleitear: pleitear, novaComissao: novaComissao, ganhaUE: ganhaUE, fimMandatoUE: fimMandatoUE,
     podeOrg: podeOrg, ganhaOrg: ganhaOrg, fimMandatoOrg: fimMandatoOrg, mes: mes, trocaPartido: trocaPartido, resolveCarta: resolveCarta, votar: votar, decidirSancao: decidirSancao,
     baseGrupos: baseGrupos, conquista: conquista, licenciado: licenciado, paisDe: paisDe
   };
