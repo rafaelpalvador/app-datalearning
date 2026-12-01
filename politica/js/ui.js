@@ -205,12 +205,12 @@ PG.ui = (function () {
       c.contrato.linhas.map(function (l) { var pa = U.byId(c.partidos, l.parceiro); return '<div class="dever"><b>linha vermelha</b><span class="small">O ' + esc(pa ? pa.sigla : l.parceiro) + ' sai do governo se "' + esc(PG.eco.POL[l.pol].nome) + '" virar lei.</span></div>'; }).join('') + '</section>';
     (G.decisoes || []).filter(function (d) { return !d.feita || d.t === G.t; }).forEach(function (d) {
       if (d.feita) { h += '<section class="card"><span class="eyebrow">' + esc(d.titulo) + ' · decidido</span><p class="small"><b>Você:</b> ' + esc(d.escolha || '') + '</p>' + (d.resultado ? '<p class="small">' + esc(d.resultado) + '</p>' : '') + '</section>'; return; }
-      h += '<section class="card alert crise-card"><span class="eyebrow">' + (d.tipo === 'crise' ? 'Crise · etapa ' + d.etapa + ' de ' + d.total : d.tipo === 'greve' ? 'Greve' : 'Posicionamento') + '</span><h2>' + esc(d.titulo) + '</h2><p>' + esc(d.texto) + '</p><div class="opcao-lista">' + d.opcoes.map(function (o) { return '<button class="opcao" data-a="crDecidir" data-id="' + d.id + '" data-v="' + o.k + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
+      h += '<section class="card alert crise-card"><span class="eyebrow">' + (d.tipo === 'crise' ? 'Crise · etapa ' + d.etapa + ' de ' + d.total : d.tipo === 'greve' ? 'Greve' : d.tipo === 'bc' ? 'Indicação · Tier 4' : d.tipo === 'cpi' ? 'Comissão de inquérito' : 'Posicionamento') + '</span><h2>' + esc(d.titulo) + '</h2><p>' + esc(d.texto) + '</p><div class="opcao-lista">' + d.opcoes.map(function (o) { return '<button class="opcao" data-a="crDecidir" data-id="' + d.id + '" data-v="' + o.k + '"><span class="tt">' + esc(o.txt) + '</span>' + (o.d ? '<span class="tiny muted">' + esc(o.d) + '</span>' : '') + '</button>'; }).join('') + '</div></section>';
     });
     if (G.cartaPendente) {
       var k = U.byId(PG.CARTAS, G.cartaPendente);
       h += '<section class="card alert"><span class="eyebrow">Decisão</span><h2>' + esc(k.titulo) + '</h2><p>' + esc(k.texto) + '</p><div class="opcao-lista">' +
-        k.opcoes.map(function (o, i) { return '<button class="opcao" data-a="carta" data-v="' + i + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
+        k.opcoes.map(function (o, i) { return '<button class="opcao" data-a="carta" data-v="' + i + '"><span class="tt">' + esc(o.txt) + '</span>' + (o.d ? '<span class="tiny muted">' + esc(o.d) + '</span>' : '') + '</button>'; }).join('') + '</div></section>';
     }
     h += painelMestre(G);
     var minha = PG.corrida.lista(G).filter(function (r) { return r.jog && !r.encerrada; })[0] || PG.corrida.lista(G).filter(function (r) { return r.modo === 'pres' && !r.encerrada && r.pais === p.pais; })[0];

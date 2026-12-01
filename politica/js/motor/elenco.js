@@ -106,6 +106,7 @@ PG.elenco = (function () {
       var c = G.paises[k];
       [['bcChefe', 'presidência do ' + c.def.bc, 48], ['corteChefe', 'presidência do(a) ' + c.def.corte, 24]].forEach(function (x) {
         var a = c[x[0]]; if (!a || a.ate > G.t) return;
+        if (x[0] === 'bcChefe' && !c.euro && PG.crise.indicacaoBC(G, c, a)) return;
         var novo = U.nome(c.def.lang);
         PG.mundo.noticia(G, c.id, novo + ' assume a ' + x[1] + ' no lugar de ' + a.nome + ', cujo mandato terminou.', 'governo');
         c[x[0]] = { nome: novo, nasc: U.ano(G.t) - U.rint(50, 66), ate: G.t + x[2] };

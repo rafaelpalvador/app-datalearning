@@ -78,10 +78,12 @@ PG.eco = (function () {
     var ancora = E.ancora;
     var infEq = ancora + 0.35 * hiato + ch.inf + (est.inf || 0) + Math.max(0, E.deficitPrim - 3) * 0.15;
     if (!c.bcAutonomo && c.pressaoBC) infEq += 0.6;
+    var pfBC = !c.euro && PG.crise && PG.crise.perfilBC(c);
+    if (pfBC) infEq += pfBC.inf;
     E.inf = E.inf * inercia + infEq * (1 - inercia) + U.gauss() * 0.08;
     E.inf = U.clamp(E.inf, -3, 300);
     // expectativas migram para a meta se o BC tem credibilidade
-    var cred = c.bcAutonomo ? 0.03 : 0.012;
+    var cred = (c.bcAutonomo ? 0.03 : 0.012) * (pfBC ? pfBC.ancora : 1);
     E.ancora += (P.meta - E.ancora) * cred + (E.inf - E.ancora) * 0.02;
 
     // Juros: Taylor com suavização. Zona do euro usa taxa do BCE.
@@ -91,6 +93,7 @@ PG.eco = (function () {
       var premio = P.emergente ? Math.max(0, (60 - E.conf) / 10) + Math.max(0, E.divida - 70) / 40 : 0;
       var taylor = P.juroNeutro + E.inf + 0.5 * (E.inf - P.meta) + 0.5 * hiato + premio * 0.5;
       if (!c.bcAutonomo && c.pressaoBC) taylor -= 1.5;
+      if (pfBC) taylor += pfBC.juros;
       E.juros += (Math.max(0, taylor) - E.juros) * 0.08;
     }
 

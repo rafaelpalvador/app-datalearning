@@ -36,18 +36,21 @@ PG.crise = (function () {
         var ganho = opo * (0.18 + (45 - Math.min(45, c.aprov)) / 200) + (x.autor === 'jogador' ? G.jogador.prest * 0.6 : 0) + U.gauss() * 6;
         if (x.blindada) ganho *= 0.4;
         x.assin = Math.max(0, Math.round(x.assin + ganho));
-        if (x.assin >= x.nec) { x.aberta = true; x.abriu = G.t; x.ate = G.t + U.rint(4, 6); noticia(G, c, x.nome + ' é instalada com ' + x.assin + ' assinaturas. Governo tenta controlar a relatoria.', 'leg', { peso: 1 }); }
+        if (x.assin >= x.nec) { x.aberta = true; x.abriu = G.t; x.ate = G.t + U.rint(4, 6);
+          var pj = G.jogador; if (pj.pais === c.id && !x.membroJogador && K().casaDoJogador(pj) && c.gov.coal.indexOf(pj.partido) < 0 && U.chance(0.6)) { x.membroJogador = true; noticia(G, c, pj.nome + ' é indicado(a) pela oposição para a ' + x.nome + '.', 'jogador'); } noticia(G, c, x.nome + ' é instalada com ' + x.assin + ' assinaturas. Governo tenta controlar a relatoria.', 'leg', { peso: 1 }); }
         else if (G.t - x.desde > 4) { x.fim = G.t; x.resultado = 'não instalada'; noticia(G, c, 'Sem assinaturas suficientes, ' + x.nome + ' não sai do papel.', 'leg', { semImprensa: true }); }
         return;
       }
       // sessões: depoimentos e vazamentos desgastam o governo
+      turnoCPI(G, c, x);
+      if (x.sigilo && G.t >= x.sigilo) { x.sigilo = null; if (U.chance(0.55)) { x.desgaste += 3.5; noticia(G, c, x.nome + ': quebra de sigilo revela transferências para empresas de fachada.', 'leg', { peso: 1 }); PG.sis.choque(G, c, -0.3, 'revelações da ' + x.nome); } else noticia(G, c, x.nome + ': quebra de sigilo não encontra nada relevante.', 'leg', { semImprensa: true }); }
       x.sessoes++;
       var d = (1.2 + U.rand() * 1.5) * (x.blindada ? 0.5 : 1) * (1 + (x.convocacoes || 0) * 0.25);
       x.desgaste += d; c.aprovExtra = (c.aprovExtra || 0) - d;
       if (U.chance(0.6)) noticia(G, c, U.pick([x.nome + ': ex-diretor(a) ' + U.nome(c.def.lang) + ' confirma pagamentos suspeitos em depoimento.', x.nome + ': documentos vazados mostram reuniões fora da agenda oficial.', x.nome + ': depoente fica em silêncio amparado por habeas corpus; sessão termina em bate-boca.', x.nome + ': quebra de sigilo bancário de ' + U.pick(PG.EV_TOKENS.empresas) + ' é aprovada.']), 'leg');
       if (G.t >= x.ate) {
         x.fim = G.t;
-        var forte = x.desgaste > 8 && !x.blindada;
+        var forte = x.desgaste > 8 && !x.blindada && !x.negociado;
         x.resultado = forte ? 'relatório pede indiciamento de ' + U.rint(4, 30) + ' pessoas' : 'termina sem conclusões ("acabou em pizza")';
         noticia(G, c, x.nome + ' encerra os trabalhos: ' + x.resultado + '.', 'leg', { peso: 1 });
         if (forte) { c.aprovExtra = (c.aprovExtra || 0) - 3; PG.sis.choque(G, c, -0.5, 'relatório final da ' + x.nome); }
@@ -231,6 +234,101 @@ PG.crise = (function () {
 
   // ===================== decisões na mesa do jogador =====================
   function decisao(G, d) { d.id = U.uid('dc'); d.t = G.t; G.decisoes = (G.decisoes || []).filter(function (x) { return !x.feita && G.t - x.t < 3; }); G.decisoes.unshift(d); }
+  // ===================== presidente do banco central =====================
+  // perfis: técnico (ancora expectativas), aliado (juros mais baixos, inflação mais alta), heterodoxo (crescimento já, risco de desancorar)
+  var PERFIS_BC = {
+    tecnico: { d: 'Ancora expectativas: inflação converge à meta; juros caem devagar.', txt: 'Um(a) técnico(a) de carreira respeitado(a) pelo mercado', conf: 4, inf: 0, juros: 0, ancora: 1.4, humor: { merc: 6, empr: 2, trab: -2 } },
+    aliado: { d: 'Juros um pouco mais baixos; o mercado desconfia e a inflação sobe um pouco.', txt: 'Um(a) economista próximo(a) do governo', conf: -3, inf: 0.3, juros: -0.6, ancora: 0.8, humor: { merc: -4, trab: 2 } },
+    heterodoxo: { d: 'Juros bem mais baixos já; risco real de desancorar inflação e câmbio. Pode cair na sabatina.', txt: 'Um(a) heterodoxo(a) que promete juros baixos e crescimento', conf: -7, inf: 0.55, juros: -1.1, ancora: 0.5, humor: { merc: -9, trab: 4, pobres: 2 } },
+    reconduzir: { d: 'Continuidade: sinal de estabilidade, sem surpresas.', txt: 'Reconduzir o(a) atual presidente', conf: 2, inf: 0, juros: 0, ancora: 1.1, humor: { merc: 3 } }
+  };
+  function indicacaoBC(G, c, atual) {
+    var p = G.jogador;
+    if (p.pais !== c.id || !K().ehChefeGoverno(p, c)) {
+      // governo NPC escolhe conforme a ideologia do chefe
+      var ch = U.byId(c.politicos || [], c.gov.chefe), e = ch && ch.pos ? ch.pos.e : 0;
+      c.bcPerfil = e > 20 ? 'tecnico' : e < -40 && U.chance(0.5) ? 'heterodoxo' : e < -15 ? 'aliado' : 'tecnico';
+      return false;
+    }
+    if ((G.decisoes || []).some(function (d) { return d.tipo === 'bc' && !d.feita; })) return true;
+    atual.ate = G.t + 2; // o(a) atual fica interinamente até a decisão
+    decisao(G, { tipo: 'bc', ref: c.id, titulo: 'Novo presidente do ' + c.def.bc, texto: 'O mandato de ' + atual.nome + ' termina. A escolha mexe com juros, câmbio e a credibilidade do seu governo por anos.' + (c.bcAutonomo ? ' O nome passa por sabatina e terá mandato fixo.' : ' Sem autonomia formal, o mercado lê a indicação como sinal de quanto você vai interferir.'),
+      opcoes: Object.keys(PERFIS_BC).map(function (k) { return { txt: PERFIS_BC[k].txt, d: PERFIS_BC[k].d, k: k }; }) });
+    return true;
+  }
+  function escolheBC(G, c, k) {
+    var msg = '', pf = PERFIS_BC[k] || PERFIS_BC.tecnico, p = G.jogador, nome = k === 'reconduzir' && c.bcChefe ? c.bcChefe.nome : U.nome(c.def.lang);
+    if (k === 'heterodoxo' && c.bcAutonomo && U.chance(0.35)) { msg = 'O Senado rejeita o nome na sabatina. Você é obrigado(a) a indicar um(a) técnico(a).'; k = 'tecnico'; pf = PERFIS_BC.tecnico; nome = U.nome(c.def.lang); }
+    c.bcPerfil = k === 'reconduzir' ? (c.bcPerfil || 'tecnico') : k;
+    c.bcChefe = { nome: nome, nasc: U.ano(G.t) - U.rint(48, 66), ate: G.t + 48, indicado: true };
+    c.confExtra = (c.confExtra || 0) + pf.conf;
+    for (var g in pf.humor) c.humor[g] = U.clamp((c.humor[g] || 50) + pf.humor[g], 0, 100);
+    PG.sis.choque(G, c, pf.conf / 4, 'indicação para o ' + c.def.bc);
+    if (pf.conf < 0) p.cred = Math.max(0, (p.cred || 60) - 4);
+    if (PG.meta) PG.meta.marco(G, 'indicou ' + nome + ' (' + (k === 'reconduzir' ? 'reconduzido' : k) + ') para o ' + c.def.bc);
+    PG.mundo.noticia(G, c.id, p.nome + ' indica ' + nome + ' para a presidência do ' + c.def.bc + '. ' + (pf.conf >= 2 ? 'Mercado comemora; juros futuros caem.' : 'Dólar sobe e juros futuros disparam com o temor de interferência.'), 'jogador', { valencia: pf.conf >= 2 ? 0.6 : -0.6 });
+    return (msg ? msg + ' ' : '') + nome + ' assume o ' + c.def.bc + '. ' + (pf.conf >= 2 ? 'Expectativas ancoradas: a inflação tende a convergir para a meta.' : 'Juros podem cair mais rápido, mas a inflação pode desancorar.');
+  }
+  function perfilBC(c) { return PERFIS_BC[c.bcPerfil] || null; }
+
+  // ===================== CPI: turnos táticos do mês =====================
+  var TATICAS_CPI = {
+    ataque: [
+      { k: 'explosivo', txt: 'Convocar um depoente explosivo', d: 'Um ex-assessor promete "contar tudo". Pode ser a bomba da comissão ou um fiasco ao vivo.' },
+      { k: 'sigilo', txt: 'Quebrar sigilos bancário e telefônico', d: 'Precisa de maioria na comissão. Os papéis demoram, mas não mentem.' },
+      { k: 'vazar', txt: 'Vazar trechos à imprensa', d: 'Rende manchete e notoriedade; se descobrirem a origem, quem se queima é você.' },
+      { k: 'negociar', txt: 'Negociar o relatório com o governo', d: 'Troca o tom do relatório final por cargos e apoio a projetos seus. Desgaste cai.' }
+    ],
+    defesa: [
+      { k: 'troca', txt: 'Trocar membros da comissão por aliados', d: 'Líderes da base substituem os rebeldes. Custa capital e pode virar manchete.' },
+      { k: 'contra', txt: 'Levar um contradepoente', d: 'Um técnico desmonta a acusação ponto a ponto. Funciona se o governo tiver razão.' },
+      { k: 'stf', txt: 'Pedir à Justiça para barrar quebras de sigilo', d: 'Liminares travam a comissão; a oposição diz que o governo tem o que esconder.' },
+      { k: 'ignorar', txt: 'Ignorar e governar', d: 'Não alimentar o assunto. Se a comissão estiver fraca, morre sozinha.' }
+    ]
+  };
+  function lado(G, c, x) {
+    var p = G.jogador; if (p.pais !== c.id) return null;
+    if (x.membroJogador) return 'ataque';
+    if (x.autor !== 'jogador' && (K().ehChefeGoverno(p, c) || K().temTipo(p, 'ministro'))) return 'defesa';
+    return null;
+  }
+  function turnoCPI(G, c, x) {
+    var l = lado(G, c, x); if (!l || (G.decisoes || []).some(function (d) { return d.tipo === 'cpi' && d.ref === x.id && !d.feita; })) return;
+    var ses = x.sessoes + 1;
+    decisao(G, { tipo: 'cpi', ref: x.id, titulo: x.nome + ' · sessão ' + ses, texto: (l === 'ataque' ? 'Você é da comissão. Desgaste acumulado do governo: ' + Math.round(x.desgaste) + '. Qual é a jogada deste mês?' : 'A comissão aperta o governo (desgaste ' + Math.round(x.desgaste) + '). Como você reage?'),
+      opcoes: TATICAS_CPI[l].map(function (o) { return { txt: o.txt, k: o.k, d: o.d }; }) });
+  }
+  function jogadaCPI(G, c, x, k) {
+    var p = G.jogador, gov = c.aprov, m;
+    switch (k) {
+      case 'explosivo':
+        if (U.chance(0.55 + (45 - Math.min(45, gov)) / 100)) { x.desgaste += 4; c.aprovExtra = (c.aprovExtra || 0) - 3; K().aplicaEf(G, p, { fama: 6, prest: 2 }, true); noticia(G, c, x.nome + ': depoente detalha esquema e cita nomes; sessão vira o assunto do país.', 'jogador', { valencia: 0.8 }); return 'A bomba explode: o depoimento domina o noticiário e o governo sangra.'; }
+        K().aplicaEf(G, p, { prest: -3, fama: 2 }, true); noticia(G, c, x.nome + ': depoente convocado por ' + p.nome + ' se contradiz e vira piada nas redes.', 'jogador', { valencia: -0.8 }); return 'Fiasco ao vivo: o depoente se contradiz e o governo comemora.';
+      case 'sigilo':
+        x.sigilo = G.t + U.rint(1, 3); x.desgaste += 1; p.capital = Math.max(0, (p.capital || 0) - 4); return 'Quebra aprovada. Os papéis chegam nos próximos meses; pode haver surpresas.';
+      case 'vazar':
+        x.desgaste += 2; K().aplicaEf(G, p, { fama: 4 }, true);
+        if (U.chance(0.25)) { K().aplicaEf(G, p, { rep: -4, prest: -2 }, true); noticia(G, c, 'Presidente da ' + x.nome + ' acusa ' + p.nome + ' de vazar documentos sigilosos.', 'jogador', { valencia: -1 }); return 'O vazamento rende manchete, mas a origem foi descoberta.'; }
+        noticia(G, c, 'Documentos da ' + x.nome + ' obtidos pela imprensa mostram reuniões fora da agenda oficial.', 'leg'); return 'A manchete sai no dia seguinte. Ninguém sabe de onde veio.';
+      case 'negociar':
+        x.desgaste *= 0.6; x.negociado = true; p.capital = (p.capital || 0) + 10; K().aplicaEf(G, p, { partido: -3, prest: -1 }, true);
+        if (U.chance(0.3)) noticia(G, c, 'Bastidores: relatório da ' + x.nome + ' foi suavizado em troca de cargos, dizem membros da comissão.', 'jogador', { valencia: -0.8 });
+        return 'Acordo fechado: o relatório será brando. Você ganha capital político, mas parte da oposição não perdoa.';
+      case 'troca':
+        if ((p.capital || 0) < 8) return 'Sem capital político suficiente para trocar membros.';
+        p.capital -= 8; x.desgaste *= 0.7; x.blindada = true; if (U.chance(0.3)) { noticia(G, c, 'Governo troca membros da ' + x.nome + ' para controlar o relatório.', 'governo', { valencia: -0.6 }); c.aprovExtra = (c.aprovExtra || 0) - 1; }
+        return 'A base assume as cadeiras: a comissão perde o ímpeto.';
+      case 'contra':
+        if (U.chance(0.35 + (c.aprov - 35) / 100)) { x.desgaste = Math.max(0, x.desgaste - 3); c.aprovExtra = (c.aprovExtra || 0) + 1; return 'O contradepoente desmonta a acusação. A oposição perde o discurso.'; }
+        x.desgaste += 1; return 'O contradepoente se enrola e o tiro sai pela culatra.';
+      case 'stf':
+        x.desgaste = Math.max(0, x.desgaste - 1.5); x.sigilo = null; c.aprovExtra = (c.aprovExtra || 0) - 1; noticia(G, c, 'Liminar suspende quebras de sigilo da ' + x.nome + ' a pedido do governo.', 'governo'); return 'A Justiça trava as quebras de sigilo. A oposição diz que o governo tem o que esconder.';
+      default:
+        if (x.desgaste > 6) { c.aprovExtra = (c.aprovExtra || 0) - 1.5; return 'O silêncio é lido como culpa: a comissão continua pautando o noticiário.'; }
+        return 'Sem combustível, a comissão perde espaço no noticiário.';
+    }
+  }
+
   function decidir(G, id, k) {
     var d = (G.decisoes || []).filter(function (x) { return x.id === id; })[0];
     if (!d || d.feita) return { erro: 'Decisão indisponível.' };
@@ -243,6 +341,8 @@ PG.crise = (function () {
       else if (k === 'adaptacao') { c.extra.def = (c.extra.def || 0) + 0.12; c.extra.pib = (c.extra.pib || 0) + 0.1; c.humor.verdes = U.clamp((c.humor.verdes || 50) + 5, 0, 100); msg = 'O plano demora a aparecer, mas reduz o estrago das próximas secas e enchentes.'; }
       else { c.aprovExtra = (c.aprovExtra || 0) - 3; msg = 'Prefeitos e governadores reclamam de abandono.'; }
     }
+    else if (d.tipo === 'bc') msg = escolheBC(G, c, k);
+    else if (d.tipo === 'cpi') { var cx = (c.cpis || []).filter(function (y) { return y.id === d.ref; })[0]; msg = cx && !cx.fim ? jogadaCPI(G, c, cx, k) : 'A comissão já encerrou os trabalhos.'; }
     else if (d.tipo === 'posicao') {
       var ef = k === 'apoiar' ? (c.gov.coal.indexOf(p.partido) >= 0 ? { partido: 3, pop: 1 } : { partido: -4, rep: 1 }) : k === 'criticar' ? (c.aprov < 45 ? { pop: 2, fama: 3 } : { pop: -1, fama: 3 }) : { prest: 2, fama: 1 };
       msg = K().aplicaEf(G, p, ef);
@@ -355,6 +455,6 @@ PG.crise = (function () {
     for (var k in G.paises) { var c = G.paises[k]; cpiMes(G, c); grevesMes(G, c); crisesMes(G, c); regMes(G, c); }
   }
 
-  return { TEMAS_CPI: TEMAS_CPI, mes: mes, greve: greve, decisaoClima: decisaoClima, decidir: decidir, cpiAbrir: cpiAbrir, cpiConvocar: cpiConvocar, cpiBlindar: cpiBlindar,
+  return { indicacaoBC: indicacaoBC, escolheBC: escolheBC, perfilBC: perfilBC, PERFIS_BC: PERFIS_BC, TATICAS_CPI: TATICAS_CPI, jogadaCPI: jogadaCPI, TEMAS_CPI: TEMAS_CPI, mes: mes, greve: greve, decisaoClima: decisaoClima, decidir: decidir, cpiAbrir: cpiAbrir, cpiConvocar: cpiConvocar, cpiBlindar: cpiBlindar,
     levantarFicha: levantarFicha, chantagear: chantagear, vazar: vazar, balao: balao, aoPromulgar: aoPromulgar, regulamentar: regulamentar, verba: verba };
 })();
