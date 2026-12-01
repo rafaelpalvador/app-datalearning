@@ -92,6 +92,7 @@ PG.bast = (function () {
     (c.politicos || []).forEach(function (np) {
       var r = res[np.partido]; if (!r || !r.n || (np.casa !== casa && !np.presidente)) return;
       var s = bill.npc && bill.npc[np.id];
+      if (np.coagido && bill.autor.tipo === 'jogador') s = 1; // chantageado vota com quem tem o dossiê
       if (s) r.sim += s * Math.min(np.influencia, r.n);
       if (np.rancor > 50 && bill.autor.tipo === 'jogador') r.sim -= Math.min(np.influencia, r.n) * 0.5;
       r.sim = U.clamp(r.sim, 0, r.n);

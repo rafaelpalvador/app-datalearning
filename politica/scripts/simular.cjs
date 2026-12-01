@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/data/eventos.js','js/data/europa.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/sistema.js','js/motor/tramitacao.js','js/motor/judiciario.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/sistema.js','js/motor/tramitacao.js','js/motor/judiciario.js','js/motor/crise.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -37,6 +37,11 @@ for (let i = 0; i < meses; i++) {
       else if (a.arg === 'local') arg = U.pick(PG.PROJETOS_LOCAIS).id;
       else if (a.arg === 'cargo_eletivo') { const cs = def.cargos.filter(c => c.acesso==='eleicao' && c.nivel >= PG.carreira.nivelMax(p)); if (!cs.length) continue; arg = U.pick(cs).id; }
       else if (a.arg === 'lei_vigente') { const bs = G.paises[pais].projetos.filter(b => b.estado === 'aprovada'); if (!bs.length) continue; arg = U.pick(bs).pol; }
+      else if (a.arg === 'tema_cpi') arg = U.pick(PG.crise.TEMAS_CPI).id;
+      else if (a.arg === 'npc_alvo') arg = U.pick(G.paises[pais].politicos).id;
+      else if (a.arg === 'npc_dossie') arg = Object.keys(p.dossies || {})[0];
+      else if (a.arg === 'vazamento') arg = { npc: Object.keys(p.dossies || {})[0], veiculo: U.pick(['tabloide', 'economico', 'referencia']) };
+      else if (a.arg === 'politica_balao') arg = U.pick(PG.POLITICAS).id;
       else if (a.arg === 'promessa') arg = U.pick(PG.sis.PROMESSAS).id;
       else if (a.arg === 'campanha') arg = U.pick(['comicio','tv','debate','porta','digital']);
       else if (a.arg === 'nomeacao') arg = { alvo: U.pick(['ministro','pres_casa','comissario']), area: U.pick(Object.keys(PG.AREAS)) };
@@ -48,6 +53,7 @@ for (let i = 0; i < meses; i++) {
       if (['aposentar','trocar_partido','renunciar','def_delatar'].includes(a.id)) continue;
       PG.acoes.executar(G, a.id, arg);
     }
+    (G.decisoes || []).filter(d => !d.feita).forEach(d => PG.crise.decidir(G, d.id, U.pick(d.opcoes).k));
     { const ct = G.paises[pais].corte; if (ct && ct.indicacao) PG.jud.indicar(G, U.rint(0, 3)); }
     PG.jogo.avancar(G);
   } catch (e) { erros++; console.log('ERRO t=' + G.t, e.stack.split('\n').slice(0,4).join(' | ')); if (erros > 5) break; }
@@ -78,3 +84,4 @@ console.log('Corridas:', (G.corridas||[]).map(r => r.titulo + ' ' + r.modo + ' t
 for (const k of Object.keys(G.paises)) { const m = G.paises[k].mkt; if (m) console.log('mercado', k, 'fx', m.fx.toFixed(2), 'bolsa', Math.round(m.bolsa), 'risco', Math.round(m.risco), '| protestos', Object.keys(G.paises[k].protestos||{}).length); }
 console.log('Capital', Math.round(p.capital), 'cred', Math.round(p.cred), 'promessas', (p.promessasPub||[]).map(x=>x.id+':'+x.estado).join(','));
 { const ct = G.paises[pais].corte; if (ct) console.log('Corte:', ct.juizes.length, 'juízes, vagas', ct.vagas, '| decisões', ct.decisoes.map(d => d.resultado + ':' + d.nome.slice(0, 25)).slice(0, 6).join('; '), '| juízes', ct.juizes.map(z => z.nome.split(' ').slice(-1)[0] + (z.real ? '*' : '')).join(',')); }
+{ const c = G.paises[pais]; console.log('CPIs:', (c.cpis||[]).map(x => x.nome.slice(0,30) + ':' + (x.resultado || (x.aberta ? 'aberta' : x.assin))).join(' | '), '| greves', (c.greves||[]).map(x=>x.grupo+':'+(x.resultado||'ativa')).join(','), '| crises', (c.crises||[]).map(x=>x.tipo+':'+(x.avaliacao||'em curso')).join(','), '| dossiês', Object.keys(p.dossies||{}).length, '| regs pendentes', Object.keys(c.leis).filter(k=>c.leis[k].reg).length); }

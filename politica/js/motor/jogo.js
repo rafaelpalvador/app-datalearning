@@ -24,6 +24,7 @@ PG.jogo = (function () {
     PG.elenco.mes(G);
     PG.sis.mes(G);
     PG.jud.mes(G);
+    PG.crise.mes(G);
     var c = G.paises[p.pais];
     if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c) && PG.ia.usa('leisNPC')) PG.leisCustom.leiDoGoverno(G, c);
     G.acontecimentos = (G.acontecimentos || []).filter(function (a) { return !a.resolvido && G.t - a.t < 3; });

@@ -196,6 +196,10 @@ PG.ui = (function () {
 
   function abaGabinete(G) {
     var p = G.jogador, c = G.paises[p.pais], h = mesaHTML(G);
+    (G.decisoes || []).filter(function (d) { return !d.feita || d.t === G.t; }).forEach(function (d) {
+      if (d.feita) { h += '<section class="card"><span class="eyebrow">' + esc(d.titulo) + ' · decidido</span><p class="small"><b>Você:</b> ' + esc(d.escolha || '') + '</p>' + (d.resultado ? '<p class="small">' + esc(d.resultado) + '</p>' : '') + '</section>'; return; }
+      h += '<section class="card alert crise-card"><span class="eyebrow">' + (d.tipo === 'crise' ? 'Crise · etapa ' + d.etapa + ' de ' + d.total : d.tipo === 'greve' ? 'Greve' : 'Posicionamento') + '</span><h2>' + esc(d.titulo) + '</h2><p>' + esc(d.texto) + '</p><div class="opcao-lista">' + d.opcoes.map(function (o) { return '<button class="opcao" data-a="crDecidir" data-id="' + d.id + '" data-v="' + o.k + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
+    });
     if (G.cartaPendente) {
       var k = U.byId(PG.CARTAS, G.cartaPendente);
       h += '<section class="card alert"><span class="eyebrow">Decisão</span><h2>' + esc(k.titulo) + '</h2><p>' + esc(k.texto) + '</p><div class="opcao-lista">' +
@@ -380,6 +384,8 @@ PG.ui = (function () {
     var rec2 = c.projetos.filter(function (b) { return ['aprovada', 'rejeitada', 'vetada', 'caducou', 'derrubada_corte'].indexOf(b.estado) >= 0; }).slice(-8).reverse();
     if (rec2.length) h += '<section class="stack"><h3>Decididos recentemente</h3>' + rec2.map(function (b) { return billHTML(G, c, b); }).join('') + '</section>';
     if (c.ue && G.ue.projetos.some(function (b) { return b.estado === 'tramitando'; })) h += '<section class="card flat"><p class="small">Há legislação europeia em tramitação. <button class="btn sm" data-a="casa" data-v="pe">Ver Parlamento Europeu</button></p></section>';
+    var cps = (c.cpis || []);
+    if (cps.length) h += '<section class="card"><h3>Comissões de inquérito</h3>' + cps.map(function (x) { return '<div class="dever ' + (x.aberta && !x.fim ? 'pend' : x.fim ? 'ok' : '') + '"><b>' + (x.fim ? 'encerrada' : x.aberta ? 'funcionando' : x.assin + '/' + x.nec) + '</b><span class="small"><b>' + esc(x.nome) + '</b> · sobre ' + esc(x.sobre) + ' · aberta por ' + esc(x.autor === 'jogador' ? 'você' : x.autor) + (x.blindada ? ' · esvaziada pelo governo' : '') + (x.fim ? ' · ' + esc(x.resultado || '') : x.aberta ? ' · ' + x.sessoes + ' sessões, até ' + U.data(x.ate) : '') + '</span></div>'; }).join('') + '</section>';
     h += tribunalHTML(G, c);
     h += '<section class="card"><h3>Leis em vigor que o jogo acompanha</h3><div class="row">' + Object.keys(c.leis).map(function (id) { var pol = PG.eco.POL[id]; return pol ? '<span class="pill' + (c.leis[id].provisorio ? ' warn' : '') + '" title="' + esc(pol.exemplo) + '">' + esc(pol.nome) + (c.leis[id].provisorio ? ' (provisória)' : '') + '</span>' : ''; }).join('') + '</div></section>';
     return h;
@@ -599,6 +605,11 @@ PG.ui = (function () {
           var ch = !err && x.tipo !== 'chefe_ambos' && x.tipo !== 'chefe_estado' && x.acesso === 'eleicao' ? (x.tipo.indexOf('exec') === 0 ? K.chanceExecutivo(G, p, c, x) : K.chanceLegislativa(G, p, c, x)) : null;
           return op(x.id, esc(x.titulo), err ? esc(err) : 'Eleição em ' + U.dataLonga(x.tipo === 'eu_mep' ? G.ue.proxEleicao : c.eleicoes[x.cal]), !!err, ch != null ? '<span class="pill">pesquisa hoje: ' + U.fmt(ch * 100, 0) + '%</span>' : '');
         }).join(''); break;
+      case 'tema_cpi': corpo = PG.crise.TEMAS_CPI.map(function (t) { return op(t.id, 'Sobre ' + esc(t.nome), 'Precisa de ' + Math.ceil(c.def.camara.total / 3) + ' assinaturas. Governo com ' + Math.round(c.aprov) + '% de aprovação: ' + (c.aprov < 40 ? 'boas chances' : 'difícil') + '.', (c.cpis || []).some(function (x) { return x.tema === t.id && !x.fim; })); }).join(''); break;
+      case 'npc_alvo': corpo = (c.politicos || []).filter(function (n) { return n.partido !== p.partido || n.rel < 0; }).sort(function (a, b) { return b.influencia - a.influencia; }).slice(0, 18).map(function (n) { return op(n.id, esc(n.nome) + ' (' + esc(PG.bast.sigla(c, n.partido)) + ')', esc(n.cargo) + ' · relação ' + Math.round(n.rel) + (p.dossies && p.dossies[n.id] ? ' · já tem dossiê' : ''), !!(p.dossies && p.dossies[n.id])); }).join(''); break;
+      case 'npc_dossie': corpo = Object.keys(p.dossies || {}).map(function (id) { var n = U.byId(c.politicos, id), d = p.dossies[id]; return n ? op(id, esc(n.nome), 'Material: ' + esc(d.podre) + '.') : ''; }).join(''); break;
+      case 'vazamento': corpo = Object.keys(p.dossies || {}).map(function (id) { var n = U.byId(c.politicos, id), d = p.dossies[id]; if (!n) return ''; return '<span class="eyebrow">' + esc(n.nome) + ': ' + esc(d.podre) + '</span>' + [['tabloide', 'Para um tabloide', 'Explode na opinião pública e derruba a influência dele(a).'], ['economico', 'Para um jornal econômico', 'Mexe com o mercado e pressiona o governo, se ele(a) for da base.'], ['referencia', 'Para um jornal de referência', 'Pode virar investigação do Ministério Público.']].map(function (x) { return op({ npc: id, veiculo: x[0] }, x[1], x[2]); }).join(''); }).join(''); break;
+      case 'politica_balao': corpo = '<p class="small muted">Escolha a medida que você quer testar. Ninguém vai saber que a ideia é sua; você vê a reação antes de propor.</p>' + PG.POLITICAS.map(function (x) { var rev = !!c.leis[x.id]; return op(x.id, (rev ? 'Revogar: ' : '') + esc(x.nome), esc(PG.AREAS[x.area] || x.area)); }).join(''); break;
       case 'lei_vigente': {
         var aprov = c.projetos.filter(function (b) { return b.estado === 'aprovada' && G.t - (b.fim || b.desde) <= 36; });
         corpo = aprov.length ? aprov.map(function (b) { var al = PG.leg.alinhamento(PG.leg.polDe(b).pos, p.pos, b.revogar); var naPauta = c.corte && c.corte.pauta.some(function (x) { return x.pol === b.pol; }); return op(b.pol, esc(PG.leg.nomeProjeto(b)), 'Aprovada em ' + U.data(b.fim || b.desde) + ' · ' + (al < -0.2 ? 'contra suas ideias' : al > 0.2 ? 'você apoia' : 'neutra para você') + (naPauta ? ' · já está na corte' : ''), naPauta); }).join('') : '<p class="empty">Nenhuma lei aprovada nos últimos três anos.</p>'; break; }
@@ -680,6 +691,10 @@ PG.ui = (function () {
     h += '<section class="card' + (rec.length ? ' alert' : '') + '"><h3>Recados no gabinete</h3>' + (rec.length ? rec.map(function (r) {
       return '<div class="stack" style="padding:10px 0;border-bottom:1px solid var(--line)">' + (r.remetente ? '<span class="eyebrow">De: ' + esc(r.remetente) + (r.ia ? ' · IA' : '') + '</span>' : '') + '<b>' + esc(r.titulo) + '</b><span class="small">' + esc(r.texto) + '</span><div class="row">' + r.opcoes.map(function (o, i) { return '<button class="btn sm' + (/Recusar|recusar|Ignorar|Não /.test(o.txt) ? '' : ' primary') + '" data-a="recado" data-id="' + r.id + '" data-v="' + o.acao + '" data-i="' + i + '">' + esc(o.txt) + '</button>'; }).join('') + '</div></div>';
     }).join('') : '<p class="empty">Ninguém pediu nada este mês. Com mais poder, mais gente bate à sua porta.</p>') + '</section>';
+    // dossiês e balões de ensaio
+    var dos = Object.keys(p.dossies || {});
+    if (dos.length || (p.baloes || []).length) h += '<section class="card"><h3>Seu arquivo</h3>' + (dos.length ? '<div class="stack">' + dos.map(function (id) { var n = U.byId(c.politicos, id), d = p.dossies[id]; return n ? '<div class="small">📁 <b>' + esc(n.nome) + '</b>: ' + esc(d.podre) + ' <span class="muted">(levantado em ' + U.data(d.t) + ')</span></div>' : ''; }).join('') + '<p class="tiny muted">Use pelas ações de Bastidores no Gabinete: pressionar ou vazar.</p></div>' : '') +
+      ((p.baloes || []).length ? '<span class="eyebrow">Balões de ensaio</span>' + p.baloes.map(function (b) { var pol = PG.eco.POL[b.pol]; return '<div class="small">🎈 ' + (b.rev ? 'Revogar ' : '') + esc(pol ? pol.nome : b.pol) + ': <b>' + b.ap + '% a favor</b> · ' + b.reac.map(function (r) { return esc(r[0]) + ' ' + (r[1] > 0 ? '+' : '') + r[1]; }).join(', ') + ' · mercado ' + (b.merc > 2 ? 'animado' : b.merc < -2 ? 'nervoso' : 'indiferente') + ' (' + U.data(b.t) + ')</div>'; }).join('') : '') + '</section>';
     // investigação
     var inv = p.investigacao;
     if (inv || (p.provas || []).length) {
@@ -923,6 +938,9 @@ PG.ui = (function () {
     if (c.projetos.some(function (b) { return b.estado === 'sancao'; }) && K.sanciona(p, c)) L.push({ n: 3, txt: 'Há projetos esperando sua sanção ou veto.', ir: 'plenario' });
     if (c.corte && c.corte.indicacao) L.push({ n: 3, txt: 'Vaga no(a) ' + c.def.corte + ' esperando sua indicação.', ir: 'plenario' });
     if (c.corte) c.corte.pauta.forEach(function (a) { var b = c.projetos.filter(function (x) { return x.pol === a.pol && x.autor.tipo === 'jogador'; })[0]; if (b) L.push({ n: 2, txt: 'Sua lei "' + a.nome + '" está sendo questionada no(a) ' + c.def.corte + (a.liminar ? ' e foi suspensa por liminar' : '') + '.', ir: 'plenario' }); });
+    (G.decisoes || []).filter(function (d) { return !d.feita; }).forEach(function (d) { L.push({ n: 3, txt: 'Decisão pendente: ' + d.titulo + '.' }); });
+    (c.greves || []).filter(function (x) { return !x.fim; }).forEach(function (x) { L.push({ n: 2, txt: x.nome + ' em curso (desde ' + U.data(x.desde) + ').' }); });
+    (c.cpis || []).filter(function (x) { return !x.fim; }).forEach(function (x) { L.push({ n: x.aberta ? 2 : 1, txt: x.aberta ? x.nome + ' em funcionamento: ' + x.sessoes + ' sessão(ões) até agora.' : 'Coleta de assinaturas para ' + x.nome + ': ' + x.assin + ' de ' + x.nec + '.', ir: 'plenario' }); });
     var nRec = (G.recados || []).filter(function (r) { return !r.resolvido; }).length;
     if (nRec) L.push({ n: 1, txt: nRec + ' recado(s) esperando resposta nos bastidores.', ir: 'bastidores' });
     if (c.blocos) PG.GRUPOS.forEach(function (g) { var b = c.blocos[g.id], ap = c.humor[g.id]; if (ap < 32 && b.mob > 58 && b.rad > 38) L.push({ n: 2, txt: g.nome + ': clima de protesto (apoio ' + Math.round(ap) + ', mobilização ' + Math.round(b.mob) + ').', ir: 'economia' }); });
@@ -937,7 +955,7 @@ PG.ui = (function () {
   function mesaHTML(G) {
     var p = G.jogador, c = G.paises[p.pais], f = PAPEIS_FASE[faseCarreira(G)], A = alertas(G);
     var capas = (G.jornal || []).filter(function (x) { return x.pais === p.pais && x.t >= G.t - 1; });
-    var vist = {}; capas = capas.filter(function (x) { if (vist[x.jornal]) return false; vist[x.jornal] = 1; return true; }).slice(0, 3);
+    var vist = {}, vm = {}; capas = capas.filter(function (x) { if (vist[x.jornal] || vm[x.manchete]) return false; vist[x.jornal] = 1; vm[x.manchete] = 1; return true; }).slice(0, 3);
     var m = c.mkt, inf = PG.sis.infoMercado(c);
     var h = '<section class="mesa"><div class="mesa-h"><div><span class="eyebrow ouro">Mesa de ' + U.MESES_LONGOS[U.mes(G.t)] + ' · ' + esc(f.nome) + '</span><h2>' + esc(f.foco) + '</h2></div>' +
       '<ol class="fases"><li class="on">Briefing</li><li class="' + (p.pa < p.paMax ? 'on' : '') + '">Agenda ' + p.pa + '/' + p.paMax + '</li><li>Arena</li><li>Fechamento</li></ol></div>';
@@ -1239,6 +1257,7 @@ PG.ui = (function () {
       case 'apRever': apuracaoAbrir(G, [v], null); render(); return true;
       case 'ficha': UI.modal = { tipo: 'ficha' }; render(); return true;
       case 'dossie': UI.modal = { tipo: 'dossie', id: v }; render(); return true;
+      case 'crDecidir': { var rd = PG.crise.decidir(G, el.dataset.id, v); toast(rd.erro || rd.msg || 'Decisão tomada.', !!rd.erro); PG.jogo.salvar(G); render(); return true; }
       case 'indicarJuiz': { var ri = PG.jud.indicar(G, +v); toast(ri.erro || ri.msg, !!ri.erro); PG.jogo.salvar(G); render(); return true; }
       case 'bloqueada': toast(MOTIVO_BLOQUEIO[v] || 'Ainda não disponível no seu cargo.', true); return true;
       case 'parecer': { var rp = PG.tram.parecerJogador(G, el.dataset.id, v); toast(rp.erro || rp.msg, !!rp.erro); PG.jogo.salvar(G); render(); return true; }

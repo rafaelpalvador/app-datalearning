@@ -14,7 +14,7 @@ PG.eco = (function () {
     function soma(ef, k) { for (var x in e) if (ef[x]) e[x] += ef[x] * k; }
     for (var id in c.leis) {
       var L = c.leis[id]; if (c.iniciais[id]) continue;
-      if (POL[id] && !L.suspensa) soma(POL[id].ef, fase(L.desde, G.t) * (L.peso == null ? 1 : L.peso));
+      if (POL[id] && !L.suspensa) soma(POL[id].ef, fase(L.desde, G.t) * (L.peso == null ? 1 : L.peso) * (L.reg ? 0.4 : 1)); // sem regulamentação, a lei funciona pela metade
     }
     for (var j = 0; j < c.iniciaisList.length; j++) {
       var idI = c.iniciaisList[j];

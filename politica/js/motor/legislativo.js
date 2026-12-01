@@ -171,6 +171,7 @@ PG.leg = (function () {
     if (PG.sis) { var pz = POL[bill.pol] || {}, gm = (pz.gr && pz.gr.merc || 0) * (bill.revogar ? -1 : 1), dfx = (pz.ef && pz.ef.def || 0) * (bill.revogar ? -1 : 1); if (Math.abs(gm) + Math.abs(dfx) > 3) PG.sis.choque(G, c, gm / 8 - dfx * 0.8, 'aprovação de "' + nomeProjeto(bill) + '"'); }
     if (bill.autor.tipo === 'jogador') PG.carreira.leiAprovada(G, bill, c);
     if (PG.tram) PG.tram.aoPromulgar(G, c, bill);
+    if (PG.crise) PG.crise.aoPromulgar(G, c, bill);
     PG.mundo.revisaoJudicial(G, c, bill);
   }
 
