@@ -19,6 +19,7 @@ PG.jogo = (function () {
   function avancar(G) {
     var p = G.jogador;
     var antes = { pop: p.pop, prest: p.prest, fama: p.fama, cargos: PG.carreira.tituloAtual(p) };
+    p.paUsado = Math.max(0, (p.paMax || 3) - (p.pa || 0)); p.paSobra = Math.max(0, p.pa || 0);
     PG.mundo.mes(G);
     G.t++;
     PG.carreira.mes(G);
@@ -28,6 +29,7 @@ PG.jogo = (function () {
     PG.jud.mes(G);
     PG.crise.mes(G);
     PG.vida.mes(G);
+    PG.atores.mes(G);
     var c = G.paises[p.pais];
     if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c) && PG.ia.usa('leisNPC')) PG.leisCustom.leiDoGoverno(G, c);
     G.acontecimentos = (G.acontecimentos || []).filter(function (a) { return !a.resolvido && G.t - a.t < 3; });

@@ -574,7 +574,8 @@ PG.bast = (function () {
     var perfil = n.nome + ', ' + n.cargo + ', partido ' + sigla(c, n.partido) + ' (' + U.byId(PG.IDEOLOGIAS, U.byId(c.partidos, n.partido).ideo).nome + ')' + (f ? ', coordena/integra: ' + f.nome + ' (' + f.desc + ')' : '') +
       '. Controla cerca de ' + n.influencia + ' votos. Traços (0 a 1): ganância ' + n.ganancia.toFixed(2) + ', lealdade ' + n.lealdade.toFixed(2) + ', ambição ' + n.ambicao.toFixed(2) +
       '. Relação com o jogador: ' + Math.round(n.rel) + ' (−100 a 100), rancor ' + Math.round(n.rancor) + ', favores que deve ao jogador: ' + n.deve + (n.investigado ? '. Está sendo investigado(a).' : '') +
-      (n.real ? '. ATENÇÃO: é uma pessoa real retratada num jogo de ficção. Mantenha as posições públicas conhecidas dela, sem caricatura, sem difamação; ela nunca aceita nem propõe nada ilegal e nunca "denuncia" o jogador' : '') +
+      (n.real ? '. É uma pessoa real numa história alternativa a partir de 2025: pode ser vaidosa, oportunista, mudar de posição, trair acordos, se exaltar e errar como qualquer político, mas nunca aceita, propõe ou comete crimes (propina, caixa dois, chantagem)' : '') +
+      (n.ego != null ? '. Ego/teimosia ' + n.ego.toFixed(2) + ', tom ' + PG.atores.tomTxt(n.tom) : '') +
       '. Memória: ' + (n.memoria.slice(0, 5).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') || 'nenhum contato anterior') + '.' +
       (PG.meta && G.jogador.marcos && G.jogador.marcos.length ? ' O que todo mundo sabe do jogador: ' + G.jogador.marcos.slice(0, 8).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') + '. Se fizer sentido, jogue isso na cara dele(a) ou use a favor na negociação.' : '');
     var conversa = historico.slice(-8).map(function (h) { return (h.de === 'jogador' ? p.nome : n.nome) + ': ' + h.txt; }).join('\n');
@@ -589,7 +590,7 @@ PG.bast = (function () {
       var out = { fala: String(r.fala || '...').slice(0, 700), pedido: r.pedido || null, acordo: false };
       n.rel = U.clamp(n.rel + U.clamp(+r.relacao || 0, -15, 15), -100, 100);
       lembrar(G, n, 'Conversa: "' + mensagem.slice(0, 60) + '"', U.clamp(+r.relacao || 0, -15, 15));
-      if (r.denuncia && !n.real) { n.rancor += 40; denuncia(G, n, n.nome + ' (' + sigla(c, n.partido) + ') diz ter recebido proposta indecorosa de ' + p.nome + '.'); out.denuncia = true; }
+      if (r.denuncia) { n.rancor += 40; denuncia(G, n, n.nome + ' (' + sigla(c, n.partido) + ') diz ter recebido proposta indecorosa de ' + p.nome + '.'); out.denuncia = true; }
       if (r.aceitou && r.acordo) {
         var disp = ofertasDisponiveis(G, p, true);
         var ofs = (r.acordo.ofertas_do_jogador || []).filter(function (k) { return disp.indexOf(k) >= 0; });

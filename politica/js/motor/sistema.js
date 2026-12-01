@@ -164,8 +164,13 @@ PG.sis = (function () {
     for (var k in G.paises) { blocosMes(G, G.paises[k]); mercadoMes(G, G.paises[k]); }
     // capital político: renda mensal e desgaste
     var chefe = K().ehChefeGoverno(p, c);
-    var renda = PG.meta.dif(G).capital * (1.5 + p.prest / 45) + (p.lider ? 1 : 0) + (chefe ? (c.aprov - 40) / 12 : 0) + (p.cred - 60) / 40;
+    var renda = PG.meta.dif(G).capital * (p.estresse > 75 ? 0.8 : 1) * (1.5 + p.prest / 45) + (p.lider ? 1 : 0) + (chefe ? (c.aprov - 40) / 12 : 0) + (p.cred - 60) / 40;
     p.capital = U.clamp(p.capital + renda - (p.capital > 70 ? (p.capital - 70) * 0.05 : 0), 0, 100);
+    // estresse: agenda cheia, crises e investigações acumulam; folga alivia
+    if (p.estresse == null) p.estresse = 20;
+    var carga = (p.paUsado || 0) * 3.2 - (p.paSobra || 0) * 4 + (p.investigacao ? 6 : 0) + ((G.decisoes || []).some(function (d) { return !d.feita; }) ? 4 : 0) + (p.candidatura && p.candidatura.t - G.t <= 3 ? 4 : 0) - 6;
+    p.estresse = U.clamp(p.estresse + carga, 0, 100);
+    if (p.estresse > 75) { p.saude = Math.max(5, (p.saude || 90) - 0.8); if (U.chance(0.08)) { PG.carreira.aplicaEf(G, p, { rep: -3, fama: 3 }, true); PG.mundo.noticia(G, p.pais, 'Esgotado(a), ' + p.nome + ' ' + U.pick(['perde a calma com uma repórter e a cena viraliza', 'troca nomes de ministros num discurso', 'diz uma frase atravessada sobre aposentados numa entrevista', 'abandona uma entrevista ao vivo']) + '.', 'jogador', { valencia: -1 }); } }
     // credibilidade volta devagar
     p.cred = U.clamp(p.cred + (p.cred < 60 ? 0.25 : -0.05), 0, 100);
     // NPCs com ambição: desafio à sua liderança no partido

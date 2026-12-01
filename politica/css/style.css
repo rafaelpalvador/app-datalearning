@@ -714,3 +714,9 @@ details.painel[open] > :not(summary) { margin-top: 10px; }
 .an-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .an-n { background: var(--surface-2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 .an-n b { font-family: var(--f-display); font-size: 1.6rem; font-weight: 800; }
+
+/* impacto em setas */
+details.impacto summary { display: flex; flex-wrap: wrap; gap: 4px 10px; font-weight: 600; font-size: .8rem; }
+details.impacto summary::before { display: none; }
+.imp { white-space: nowrap; }
+.sheet > .eyebrow { text-align: center; }

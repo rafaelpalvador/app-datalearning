@@ -26,7 +26,7 @@ PG.mestre = (function () {
   }
 
   var REGRAS = 'REGRAS: (1) Realismo político do país, com nomes de instituições, cargos e práticas reais. (2) O jogador só pode fazer o que o cargo dele permite; se tentar algo fora da competência, o resultado é o que aconteceria de verdade (recusa, desgaste, ação judicial). ' +
-    '(3) Políticos marcados como PESSOA REAL nunca cometem, aceitam ou propõem crimes, nunca são acusados de crimes inventados e mantêm posições públicas conhecidas; escândalos e ilegalidades só envolvem personagens fictícios (invente nomes quando precisar). ' +
+    '(3) A partir de 2025 é história alternativa: políticos marcados como PESSOA REAL podem errar, cometer gafes, dar declarações explosivas, trair acordos, mudar de posição por oportunismo, brigar com a imprensa e o Judiciário e gerir mal, como qualquer político. Mas nunca cometem, aceitam ou propõem crimes (propina, caixa dois, dossiê ilegal) nem são condenados criminalmente: crimes só envolvem personagens fictícios (invente nomes quando precisar). ' +
     '(4) Consequências proporcionais e às vezes inesperadas; nada de final feliz garantido. (5) Seja específico e variado: cite pessoas, lugares, valores, datas.' +
     '\nFORMATO DE EFEITO ("ef"): {"pop":−6..6,"fama":−8..8,"prest":−5..5,"rep":−8..8,"partido":−10..10,"fundos":−200..200,"grupos":{"id_grupo":−10..10},"npc":{"id_npc":−20..20},"projeto":{"id":"id do projeto","partido":"id do partido ou null","delta":−1..1},"aprovGov":−4..4,"mercado":−8..8,"risco":0..0.2,"pa":−2..0,"noticia":{"txt":"manchete em 1 frase ou null","valencia":−2..2}}. Inclua só as chaves que mudam.';
 

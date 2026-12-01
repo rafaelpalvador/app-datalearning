@@ -113,6 +113,7 @@ PG.mundo = (function () {
   function montaMinisterio(G, c) {
     var areas = Object.keys(PG.AREAS);
     var coal = c.gov.coal.map(function (id) { return U.byId(c.partidos, id); }).filter(Boolean);
+    if (!coal.length) { var pc = U.byId(c.partidos, c.gov.chefePartido) || c.partidos.slice().sort(function (a, b) { return b.cad - a.cad; })[0]; coal = [pc]; c.gov.coal = [pc.id]; }
     var tot = U.sum(coal, function (p) { return p.cad; }) || 1;
     var lista = [];
     areas.forEach(function (a, i) {
@@ -394,7 +395,6 @@ PG.mundo = (function () {
       } else if (r < 0.85) {
         // troca de liderança partidária
         var pp = U.pick(c.partidos.slice(0, 8));
-        if (ehReal(c, pp.lider) && U.chance(0.8)) return;
         if (!(G.jogador && G.jogador.pais === c.id && G.jogador.partido === pp.id && G.jogador.lider)) {
           pp.lider = U.nome(c.def.lang);
           noticia(G, c.id, pp.sigla + ' elege nova liderança: ' + pp.lider + '.', 'npc');
@@ -416,7 +416,7 @@ PG.mundo = (function () {
       if (c.def.sistema === 'presidencial' && c.aprov < 20 && U.chance(0.3)) c.pedidoImpeachment = true;
     }
     // impeachment de presidente NPC
-    if (c.pedidoImpeachment && c.def.sistema === 'presidencial' && !PG.carreira.ehChefeGoverno(G.jogador, c) && !ehReal(c, c.gov.chefe) && c.aprov < 16 && U.chance(0.04)) {
+    if (c.pedidoImpeachment && c.def.sistema === 'presidencial' && !PG.carreira.ehChefeGoverno(G.jogador, c) && c.aprov < 16 && U.chance(0.04)) {
       var vice = c.gov.vice || U.nome(c.def.lang); c.gov.vice = null;
       noticia(G, c.id, 'Impeachment: o Senado condena ' + c.gov.chefe + ', que perde o cargo. ' + vice + ' (vice) assume.', 'governo');
       c.gov.chefe = vice; c.gov.chefeEstado = vice; c.gov.desde = G.t; c.aprov = 40; c.pedidoImpeachment = false;

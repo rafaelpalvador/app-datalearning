@@ -103,10 +103,21 @@ PG.carreira = (function () {
   }
   function proximaEleicao(G, c, cal) { if (!cal || c.eleicoes[cal] == null) return G.t + 48; return c.eleicoes[cal]; }
 
+  // agenda: 3 slots na base, 4 com cargo executivo ou de comando, 5 com um gabinete forte
   function paMaximo(p) {
-    var n = nivelMax(p);
-    var atual = Math.max.apply(null, [0].concat(papeis(p).map(function (r) { return cargoDef(p.pais, r.cargo).nivel; })));
-    return 3 + Math.min(3, Math.ceil(atual / 2)) + (n >= 6 ? 1 : 0);
+    var G = PG.G, t = G ? tier(G, p) : 1;
+    return 3 + (t >= 3 ? 1 : 0) + (G && PG.equipe && PG.equipe.forte && PG.equipe.forte(G) ? 1 : 0);
+  }
+  // degrau da carreira: 0 sem mandato · 1 vereador/deputado · 2 liderança, senado, presidência da casa ·
+  // 3 ministro, governador, prefeito · 4 chefe de governo/Estado · 5 UE e organismos internacionais
+  function tier(G, p) {
+    var t = tipos(p), c = G.paises[p.pais];
+    if (t.some(function (x) { return x === 'org' || (x.indexOf('eu_') === 0 && x !== 'eu_mep'); })) return 5;
+    if (ehChefeGoverno(p, c) || t.indexOf('chefe_estado') >= 0 || t.indexOf('chefe_ambos') >= 0) return 4;
+    if (t.some(function (x) { return x === 'ministro' || x === 'min_junior' || x === 'exec_reg' || x === 'exec_local'; })) return 3;
+    if (t.indexOf('pres_casa') >= 0 || t.indexOf('leg_sup') >= 0 || (p.lider && t.length)) return 2;
+    if (t.length) return 1;
+    return 0;
   }
 
   function registro(G, p, txt) { p.registro.unshift({ t: G.t, txt: txt }); if (p.registro.length > 200) p.registro.length = 200; }
@@ -671,6 +682,6 @@ PG.carreira = (function () {
     eleicoesCargosJogador: eleicoesCargosJogador, resultadoEleicao: resultadoEleicao, eleicaoIndireta: eleicaoIndireta, podeCandidatar: podeCandidatar, candidatar: candidatar,
     chanceLegislativa: chanceLegislativa, chanceExecutivo: chanceExecutivo, indiceEleitoral: indiceEleitoral, pleitear: pleitear, novaComissao: novaComissao, ganhaUE: ganhaUE, fimMandatoUE: fimMandatoUE,
     podeOrg: podeOrg, ganhaOrg: ganhaOrg, fimMandatoOrg: fimMandatoOrg, mes: mes, trocaPartido: trocaPartido, resolveCarta: resolveCarta, votar: votar, decidirSancao: decidirSancao,
-    baseGrupos: baseGrupos, conquista: conquista, licenciado: licenciado, paisDe: paisDe
+    baseGrupos: baseGrupos, conquista: conquista, tier: tier, paMaximo: paMaximo, licenciado: licenciado, paisDe: paisDe
   };
 })();

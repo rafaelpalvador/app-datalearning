@@ -55,6 +55,12 @@ PG.acoes = (function () {
       quem: function () { return true; },
       exec: function (G, p, novo) { return K().trocaPartido(G, p, novo, false); } },
     // ===== Candidaturas e nomeações =====
+    { id: 'folga', grupo: 'Gabinete', nome: 'Tirar uma folga', pa: 1, desc: 'Um fim de semana longe de tudo. Reduz o estresse e recupera a saúde; ninguém nota a sua ausência, a não ser que haja crise.',
+      quem: function (G, p) { return !p.aposentado && (p.estresse || 0) > 25; },
+      exec: function (G, p) { p.estresse = Math.max(0, (p.estresse || 0) - 22); p.saude = Math.min(100, (p.saude || 90) + 3); if ((G.decisoes || []).some(function (d) { return !d.feita; })) { K().aplicaEf(G, p, { pop: -2 }, true); return 'Você descansa, mas a oposição pergunta onde você estava no meio da crise.'; } return 'Você volta mais descansado(a). Estresse ' + Math.round(p.estresse) + '.'; } },
+    { id: 'retorno', grupo: 'Carreira', nome: 'Articular a volta', pa: 1, desc: 'Sem mandato, você faz almoços, palestras e telefonemas para manter o nome vivo e costurar a próxima candidatura.',
+      quem: function (G, p) { return !p.aposentado && K().tier(G, p) === 0; },
+      exec: function (G, p) { K().aplicaEf(G, p, { prest: 2, partido: 3, fama: 1 }, true); PG.sis.capital(G, 2); return 'Telefonemas e jantares: você continua no jogo. Prestígio e relação com o partido sobem.'; } },
     { id: 'disputar_partido', grupo: 'Partido', nome: 'Disputar o comando do partido', pa: 2, desc: 'Convenção partidária: quem comanda o partido distribui o fundo partidário, o tempo de TV e as candidaturas. 15 de capital.',
       quem: function (G, p) { return !p.lider && !p.aposentado && K().nivelMax(p) >= 2; },
       exec: function (G, p) { var r = PG.partido.disputar(G); return r.erro ? r : r.msg; } },

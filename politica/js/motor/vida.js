@@ -178,6 +178,7 @@
       return { msg: x.nome + ' foi desligado(a).' };
     }
     function nivel(G, f) { var p = G.jogador, x = p && p.equipe && p.equipe[f]; return x ? x.nivel : 0; }
+    function forte(G) { return nivel(G, 'gabinete') >= 4 || nivel(G, 'articulador') >= 4; }
     function precisao(G) { return U.clamp(0.3 + nivel(G, 'gabinete') * 0.12, 0.3, 0.9); }
     function mes(G) {
       var p = G.jogador, e = lista(p), total = 0;
@@ -187,9 +188,8 @@
       if (nivel(G, 'marketing') && p.candidatura && p.candidatura.t - G.t <= 3) p.campanha = Math.min(100, (p.campanha || 0) + nivel(G, 'marketing'));
       if (nivel(G, 'advogado') && p.investigacao) p.investigacao.defesa = Math.max(p.investigacao.defesa || 0, Math.floor(nivel(G, 'advogado') / 2));
       if (e.tesoureiro && e.tesoureiro.lealdade < 0.45 && U.chance(0.01)) { p.provas = p.provas || []; p.provas.push({ tipo: 'caixa dois do tesoureiro', t: G.t }); p.risco = Math.min(1, (p.risco || 0) + 0.12); K().registro(G, p, 'Seu tesoureiro andou recebendo "doações" por fora em seu nome.'); }
-      if (nivel(G, 'gabinete') >= 4) p.pa = Math.min(p.pa + 1, p.paMax + 1);
     }
-    return { FUNCOES: FUNCOES, candidatos: candidatos, contratar: contratar, demitir: demitir, nivel: nivel, precisao: precisao, mes: mes };
+    return { FUNCOES: FUNCOES, candidatos: candidatos, contratar: contratar, demitir: demitir, nivel: nivel, precisao: precisao, forte: forte, mes: mes };
   })();
 
   // ===================== LEGADO, FAMÍLIA, SAÚDE E DINASTIA =====================
