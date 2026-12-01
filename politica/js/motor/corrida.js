@@ -699,7 +699,7 @@ PG.corrida = (function () {
     return res;
   }
 
-  return { mes: mes, ativa: ativa, candidatosFinais: candidatosFinais, abreSegundo: abreSegundo, forcas2: forcas2, fimSegundo: fimSegundo, fimPres: fimPres, fimLegislativa: fimLegislativa,
+  return { TV: TV, mes: mes, ativa: ativa, candidatosFinais: candidatosFinais, abreSegundo: abreSegundo, forcas2: forcas2, fimSegundo: fimSegundo, fimPres: fimPres, fimLegislativa: fimLegislativa,
     resolverJogador: resolverJogador, segundoJogador: segundoJogador, momPartidos: momPartidos, apoioJogador: apoioJogador, defineVice: defineVice, verdade: verdade,
     projLista: projLista, mapaHoje: mapaHoje, lista: lista, nomeEl: nomeEl, INST: INST };
 })();

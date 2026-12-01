@@ -387,9 +387,23 @@ PG.crise = (function () {
     var txt = (j ? j.nome : 'Jornal') + ' revela: ' + n.nome + ' (' + PG.bast.sigla(c, n.partido) + ') tem ' + d.podre + '.';
     if (veiculo === 'tabloide') { PG.mundo.noticia(G, c.id, txt + ' O caso explode nas redes.', 'npc', { peso: 1 }); n.influencia = Math.max(1, Math.round(n.influencia * 0.7)); }
     else if (veiculo === 'economico') { PG.mundo.noticia(G, c.id, txt + ' Investidores temem o impacto na votação das reformas.', 'npc', { peso: 1 }); PG.sis.choque(G, c, -0.8, 'vazamento contra ' + n.nome); if (c.gov.coal.indexOf(n.partido) >= 0) c.aprovExtra = (c.aprovExtra || 0) - 1.5; }
+    else if (veiculo === 'tv') {
+      var tv = (PG.corrida && PG.corrida.TV && PG.corrida.TV[c.id] || []).slice(-1)[0];
+      PG.mundo.noticia(G, c.id, 'O telejornal da noite' + (tv ? ' da ' + tv : '') + ' abre a edição: ' + n.nome + ' (' + PG.bast.sigla(c, n.partido) + ') tem ' + d.podre + '.', 'npc', { peso: 1 });
+      var nas = (c.projetos || []).filter(function (b) { return b.estado === 'tramitando' && b.proxVotacao - G.t <= 1; });
+      nas.forEach(function (b) { b.apoios[n.partido] = (b.apoios[n.partido] || 0) - 0.12 * (PG.leg.alinhamento(PG.leg.polDe(b).pos, n.pos, b.revogar) > 0 ? 1 : -1); });
+      n.influencia = Math.max(1, Math.round(n.influencia * 0.75));
+    }
+    else if (veiculo === 'redes') {
+      if (U.chance(0.35)) { PG.mundo.noticia(G, c.id, 'Vídeo contra ' + n.nome + ' viraliza, mas checadores apontam montagem e o caso perde força.', 'npc'); delete p.dossies[npcId]; return { msg: 'O material circulou, mas foi desacreditado como fake. ' + n.nome + ' sai como vítima.' }; }
+      G.viralExtra = { t: G.t, txt: 'Perfis anônimos espalham: ' + n.nome + ' tem ' + d.podre, alvo: 'npc', sent: -1, alcance: U.rint(6, 14) };
+      n.influencia = Math.max(1, Math.round(n.influencia * 0.85)); n.rel -= 5;
+      PG.mundo.noticia(G, c.id, 'Caso contra ' + n.nome + ' explode nas redes sem autoria conhecida.', 'npc');
+      return { msg: 'O material viraliza de perfis anônimos. Ninguém liga a você, por enquanto.' };
+    }
     else { PG.mundo.noticia(G, c.id, txt + ' O Ministério Público abre apuração.', 'npc', { peso: 1 }); n.influencia = Math.max(1, Math.round(n.influencia * 0.8)); }
     if (U.chance(0.2)) { K().aplicaEf(G, p, { rep: -4 }, true); PG.mundo.noticia(G, c.id, 'Bastidores: aliados de ' + n.nome + ' apontam ' + p.nome + ' como fonte do vazamento.', 'jogador', { valencia: -0.8 }); n.rancor = Math.min(100, (n.rancor || 0) + 40); }
-    return { msg: 'Matéria publicada no ' + (j ? j.nome : 'jornal') + '.' };
+    return { msg: veiculo === 'tv' ? 'A reportagem abre o telejornal da noite. A bancada dele(a) sente o golpe na votação.' : 'Matéria publicada no ' + (j ? j.nome : 'jornal') + '.' };
   }
   // balão de ensaio: testa uma medida antes de assumir
   function balao(G, polId) {

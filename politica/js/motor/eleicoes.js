@@ -78,6 +78,7 @@ PG.eleicoes = (function () {
     if (comSenado && c.def.senado && !c.def.senado.naoEleita) aplicaCamara(G, c, 'senado', fracaoSenado || 1);
     var top = r.slice(0, 4).map(function (x) { var p = U.byId(c.partidos, x.id); return p.sigla + ' ' + U.fmt(x.pct, 1) + '% (' + p.cad + ' cadeiras, ' + U.sinal(p.cad - antes[p.id], 0) + ')'; });
     PG.mundo.noticia(G, c.id, 'Eleições para o(a) ' + c.def.camara.nome + ': ' + top.join(' · ') + '.', 'eleicao');
+    if (PG.partido && PG.partido.barreira) try { PG.partido.barreira(G, c, r); } catch (e) {}
     var top = r.slice(0, 6).map(function (x) { var p = U.byId(c.partidos, x.id); return { nome: p.nome, sigla: p.sigla, partido: p.id, pos: p.pos, forca: x.pct }; });
     var ml = PG.mapa.apurar(G, c, top);
     c.ultimaEleicaoLeg = { t: G.t, tipo: 'legislativa', cargo: c.def.camara.nome, mapa: ml.regs.length ? PG.mapa.resumo(ml, c) : null };

@@ -662,6 +662,8 @@ PG.carreira = (function () {
     if (!b) { b = U.byId(G.ue.projetos, billId); if (!b) return; if (b.etapa === 0) b.votoJogador.pe = voto; else b.votoJogador.conselho = voto; reacaoVoto(G, p, b, voto); return; }
     if (b.votoJogador[b.etapa]) return;
     b.votoJogador[b.etapa] = voto;
+    var meu = U.byId(c.partidos, p.partido);
+    if (meu && !p.lider && (voto === 'sim' || voto === 'nao') && (PG.leg.apoioPartido(G, c, meu, b) > 0.5 ? 'sim' : 'nao') !== voto) { p.infieis = (p.infieis || []).filter(function (t) { return G.t - t < 12; }); p.infieis.push(G.t); }
     reacaoVoto(G, p, b, voto);
     PG.bast.aposVoto(G, b, voto);
   }

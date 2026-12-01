@@ -164,6 +164,7 @@ PG.sis = (function () {
   function choque(G, c, x, motivo) {
     iniciaPais(c); if (!c.mkt) return;
     if (x < 0 && PG.meta) x *= PG.meta.dif(G).mercado;
+    if (x < 0 && G.jogador && G.jogador.pais === c.id && PG.equipe && PG.carreira.tier(G, G.jogador) >= 3) x *= 1 - PG.equipe.nivel(G, 'economista') * 0.07;
     c.mkt.choque += x;
     if (motivo) { c.mkt.motivos.unshift({ t: G.t, x: Math.round(x * 10) / 10, txt: motivo }); if (c.mkt.motivos.length > 8) c.mkt.motivos.length = 8; }
   }

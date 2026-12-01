@@ -50,6 +50,13 @@ PG.atores = (function () {
   }
   function atacarJogador(G, c, n) {
     var p = G.jogador; if (!p || p.pais !== c.id || p.fama < 25 || n.partido === p.partido) return false;
+    // rival incendiário: explora o último erro do jogador
+    var erro = G.noticias.filter(function (x) { return x.pais === c.id && x.tipo === 'jogador' && x.valencia != null && x.valencia < -0.5 && G.t - x.t <= 2; })[0];
+    if (erro && n.tom > 0.55) {
+      PG.mundo.noticia(G, c.id, n.nome + ' (' + PG.bast.sigla(c, n.partido) + ') explora o caso e martela nas redes: "' + String(erro.txt).replace(/\.$/, '').slice(0, 90) + '. É isso que ' + p.nome + ' é."', 'jogador', { valencia: -0.8 });
+      PG.carreira.aplicaEf(G, p, { pop: -2, fama: 2 }, true); n.rel -= 5; n.fama = (n.fama || 0) + 2;
+      return true;
+    }
     var fr = U.pick(['"' + p.nome + ' é um(a) oportunista que muda de opinião conforme o vento."', '"Vamos mostrar ao país quem é ' + p.nome + ' de verdade."', 'que ' + p.nome + ' "não entrega nada além de discurso"', 'que ' + p.nome + ' "traiu quem acreditou nas promessas"']);
     PG.mundo.noticia(G, c.id, n.nome + ' (' + PG.bast.sigla(c, n.partido) + ') diz ' + fr, 'jogador', { valencia: -0.6 });
     PG.carreira.aplicaEf(G, p, { pop: -1, fama: 1 }, true);
@@ -95,5 +102,28 @@ PG.atores = (function () {
     }
   }
 
-  return { tracos: tracos, tomTxt: tomTxt, mes: mes };
+  // conspiração: um ambicioso do próprio partido trabalha para tomar a sua vaga na próxima chapa
+  function conspiracao(G) {
+    var p = G.jogador; if (!p || p.aposentado) return; var c = G.paises[p.pais]; if (!c.politicos) return;
+    if ((G.decisoes || []).some(function (d) { return d.tipo === 'conspira' && !d.feita; })) return;
+    if (p.conspiraEm != null && G.t - p.conspiraEm < 18) return;
+    var perto = p.candidatura || (PG.carreira.tier(G, p) >= 1 && U.chance(0.4));
+    if (!perto || !U.chance(0.035)) return;
+    var n = c.politicos.filter(function (x) { return x.partido === p.partido && !x.coagido && x.rel < 30; }).map(function (x) { tracos(G, c, x); return x; }).filter(function (x) { return x.ambicao > 0.6; }).sort(function (a, b) { return b.influencia - a.influencia; })[0];
+    if (!n) return;
+    p.conspiraEm = G.t; p.partidoRel = Math.max(0, p.partidoRel - 4);
+    PG.mundo.noticia(G, c.id, 'Bastidores: ' + n.nome + ' articula com a direção do ' + PG.bast.sigla(c, n.partido) + ' para ser o nome do partido no lugar de ' + p.nome + '.', 'jogador', { valencia: -0.4 });
+    G.decisoes = G.decisoes || []; G.decisoes.unshift({ id: U.uid('dc'), t: G.t, tipo: 'conspira', ref: n.id, titulo: n.nome + ' quer a sua vaga', texto: n.nome + ' (ambição alta, ' + (n.real ? 'nome conhecido' : 'quadro do partido') + ') está ligando para dirigentes e prometendo apoio a quem trocar de lado. Como você responde?', opcoes: [
+      { txt: 'Oferecer um cargo ou espaço', k: 'cargo', d: 'Custa capital político; compra a paz por um tempo.' },
+      { txt: 'Enfrentar e expor a manobra', k: 'enfrentar', d: 'Pode desmontar o rival ou rachar o partido.' },
+      { txt: 'Ignorar', k: 'ignorar', d: 'Se ele(a) tiver força, chega à convenção com a máquina na mão.' }] });
+  }
+  function decidirConspira(G, d, k) {
+    var p = G.jogador, c = G.paises[p.pais], n = U.byId(c.politicos || [], d.ref); if (!n) return 'O rival saiu de cena.';
+    if (k === 'cargo') { if ((p.capital || 0) < 8) return 'Sem capital político para oferecer nada.'; p.capital -= 8; n.rel += 25; n.ambicao = Math.max(0.2, n.ambicao - 0.15); n.deve = (n.deve || 0) + 1; return n.nome + ' aceita o espaço e recua. Por enquanto.'; }
+    if (k === 'enfrentar') { var ok = U.chance(U.clamp(0.35 + (p.partidoRel - 50) / 100 + (p.prest - n.influencia) / 200, 0.15, 0.85)); if (ok) { n.influencia = Math.max(1, Math.round(n.influencia * 0.8)); p.partidoRel = Math.min(100, p.partidoRel + 6); PG.mundo.noticia(G, c.id, p.nome + ' desmonta a articulação de ' + n.nome + ' e sai fortalecido(a) no partido.', 'jogador', { valencia: 0.5 }); return 'A manobra é exposta e o rival perde força.'; } p.partidoRel = Math.max(0, p.partidoRel - 10); n.rancor = Math.min(100, (n.rancor || 0) + 30); PG.mundo.noticia(G, c.id, 'Racha no ' + PG.bast.sigla(c, p.partido) + ': briga entre ' + p.nome + ' e ' + n.nome + ' vai a público.', 'jogador', { valencia: -0.6 }); return 'O confronto racha o partido. A direção culpa você.'; }
+    if (n.influencia > 12 && p.candidatura && U.chance(0.25)) { p.partidoRel = Math.max(0, p.partidoRel - 12); return n.nome + ' ganha terreno na máquina partidária. Sua candidatura está ameaçada.'; }
+    return 'Você deixa correr. Por ora, nada acontece.';
+  }
+  return { tracos: tracos, tomTxt: tomTxt, mes: mes, conspiracao: conspiracao, decidirConspira: decidirConspira };
 })();

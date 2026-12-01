@@ -40,7 +40,8 @@ for (let i = 0; i < meses; i++) {
       else if (a.arg === 'tema_cpi') arg = U.pick(PG.crise.TEMAS_CPI).id;
       else if (a.arg === 'npc_alvo') arg = U.pick(G.paises[pais].politicos).id;
       else if (a.arg === 'npc_dossie') arg = Object.keys(p.dossies || {})[0];
-      else if (a.arg === 'vazamento') arg = { npc: Object.keys(p.dossies || {})[0], veiculo: U.pick(['tabloide', 'economico', 'referencia']) };
+      else if (a.arg === 'ideo_partido') arg = p.ideo;
+      else if (a.arg === 'vazamento') arg = { npc: Object.keys(p.dossies || {})[0], veiculo: U.pick(['tabloide', 'economico', 'referencia', 'tv', 'redes']) };
       else if (a.arg === 'politica_balao') arg = U.pick(PG.POLITICAS).id;
       else if (a.arg === 'movimento') arg = U.pick(PG.civil.movimentos(G.paises[pais])).nome;
       else if (a.arg === 'promessa') arg = U.pick(PG.sis.PROMESSAS).id;

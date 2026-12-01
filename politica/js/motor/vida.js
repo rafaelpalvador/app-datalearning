@@ -18,7 +18,8 @@
       // fundo partidário: a direção distribui em fevereiro
       if (U.mes(G.t) === 1) {
         var bolo = 20 + pa.cad * 3 + (pa.sen || 0) * 4;
-        var parte = Math.round(bolo * (p.lider ? 0.45 : 0.02 + p.partidoRel / 1500 + p.prest / 2500));
+        var parte = p.semFundoAte > G.t ? 0 : Math.round(bolo * (p.lider ? 0.45 : 0.02 + p.partidoRel / 1500 + p.prest / 2500));
+        if (pa.barrado) parte = Math.round(parte * 0.1);
         p.fundos += parte;
         K().registro(G, p, 'Fundo partidário do ' + pa.sigla + ': ' + (p.lider ? 'como presidente do partido, você distribuiu a verba e ficou com ' : 'a direção repassou a você ') + parte + ' mil.');
         if (p.lider) (c.politicos || []).forEach(function (n) { if (n.partido === p.partido) n.rel = Math.min(100, n.rel + 3); });
@@ -27,10 +28,10 @@
       var np = p.novoPartido;
       if (np && np.ate <= G.t && !np.feito) {
         np.feito = true;
-        var ok = U.chance(U.clamp(0.4 + p.fama / 200 + p.capital / 300, 0.2, 0.9));
+        var ok = U.chance(U.clamp(0.4 + p.fama / 200 + p.capital / 300 - (np.regioes || 0) * 0.008 + (p.base && p.base.length ? 0.05 : 0), 0.2, 0.9));
         if (!ok) { K().registro(G, p, 'A Justiça Eleitoral nega o registro do ' + np.sigla + ': faltaram assinaturas válidas.'); PG.mundo.noticia(G, c.id, 'Registro do partido ' + np.nome + ', de ' + p.nome + ', é negado por falta de assinaturas válidas.', 'jogador', { valencia: -0.8 }); return; }
-        var ideo = U.byId(PG.IDEOLOGIAS, p.ideo);
-        var nv = { id: 'np_' + G.t, sigla: np.sigla, nome: np.nome, ideo: p.ideo, cor: np.cor, cad: 0, sen: 0, pos: { e: p.pos.e, s: p.pos.s, a: p.pos.a, g: p.pos.g }, voto: 1 + p.fama / 25, voto0: 1 + p.fama / 30, lider: p.nome, novo: true };
+        var ideo = U.byId(PG.IDEOLOGIAS, np.ideo || p.ideo), ip = ideo && ideo.pos || p.pos;
+        var nv = { id: 'np_' + G.t, sigla: np.sigla, nome: np.nome, ideo: np.ideo || p.ideo, cor: np.cor, cad: 0, sen: 0, criado: G.t, pos: { e: Math.round((p.pos.e + ip.e) / 2), s: Math.round((p.pos.s + ip.s) / 2), a: Math.round((p.pos.a + (ip.a || 0)) / 2), g: Math.round((p.pos.g + (ip.g || 0)) / 2) }, voto: 1 + p.fama / 25, voto0: 1 + p.fama / 30, lider: p.nome, novo: true };
         // quem tem boa relação com você vem junto
         var vem = (c.politicos || []).filter(function (n) { return !n.real && n.rel > 45 && PG.eleicoes.dist(n.pos, p.pos) < 70; }).slice(0, 4);
         vem.forEach(function (n) { var de = U.byId(c.partidos, n.partido); if (de && de.cad > 1) { de.cad--; nv.cad++; } n.partido = nv.id; });
@@ -40,6 +41,39 @@
         PG.mundo.noticia(G, c.id, 'Nasce o ' + nv.nome + ' (' + nv.sigla + '), liderado por ' + p.nome + (vem.length ? ', com adesão de ' + vem.map(function (n) { return n.nome; }).join(', ') : '') + '.', 'jogador', { peso: 1, valencia: 0.6 });
         K().registro(G, p, 'Seu partido, o ' + nv.sigla + ', foi registrado. ' + msg);
       }
+    }
+    // correntes internas: pragmática (vive de voto), ideológica (vive de programa), fisiológica (vive de cargo e verba)
+    function correntes(pa) {
+      if (pa.correntes) return pa.correntes;
+      var ext = Math.abs(pa.pos ? pa.pos.e : 0) + Math.abs(pa.pos ? pa.pos.s : 0) / 2;
+      var ideo = U.clamp(0.15 + ext / 160 + U.rand() * 0.1, 0.1, 0.75), fis = U.clamp(0.5 - ext / 150 + (pa.cad > 40 ? 0.1 : 0) + U.rand() * 0.1, 0.05, 0.7), prag = Math.max(0.1, 1 - ideo - fis);
+      var s = ideo + fis + prag; pa.correntes = { pragmatica: prag / s, ideologica: ideo / s, fisiologica: fis / s };
+      return pa.correntes;
+    }
+    function dominante(pa) { var cr = correntes(pa); return Object.keys(cr).sort(function (a, b) { return cr[b] - cr[a]; })[0]; }
+    function infidelidade(G) {
+      var p = G.jogador, c = pais(G), pa = U.byId(c.partidos, p.partido); if (!pa || p.lider) return;
+      var rec = (p.infieis || []).filter(function (t) { return G.t - t < 12; });
+      if (rec.length < 3 || (p.punidoEm != null && G.t - p.punidoEm < 12)) return;
+      p.punidoEm = G.t; p.infieis = [];
+      var dom = dominante(pa);
+      var txt = { ideologica: 'A ala ideológica, que manda no ' + pa.sigla + ', exige sua expulsão: você votou contra a orientação ' + rec.length + ' vezes em um ano.', fisiologica: 'A ala fisiológica do ' + pa.sigla + ' não perdoa quem atrapalha acordos: ameaça cortar seu fundo eleitoral e seus cargos.', pragmatica: 'A direção pragmática do ' + pa.sigla + ' quer você enquadrado(a) antes da eleição: ' + rec.length + ' votos contra a orientação em um ano.' }[dom];
+      G.decisoes = G.decisoes || []; G.decisoes.unshift({ id: U.uid('dc'), t: G.t, tipo: 'infiel', ref: dom, titulo: 'Infidelidade partidária', texto: txt, opcoes: [
+        { txt: 'Pedir desculpas e se enquadrar', k: 'enquadrar', d: 'A direção aceita. Sua base nota a mudança de tom.' },
+        { txt: 'Peitar a direção', k: 'peitar', d: 'Você vira símbolo de independência, mas paga caro dentro do partido.' },
+        { txt: 'Sair do partido', k: 'sair', d: 'Procura uma legenda mais afinada com você. Fora da janela, pode custar o mandato.' }] });
+    }
+    function decidirInfiel(G, d, k) {
+      var p = G.jogador, c = pais(G), pa = U.byId(c.partidos, p.partido), dom = d.ref;
+      if (k === 'enquadrar') { p.partidoRel = Math.min(100, p.partidoRel + 8); K().aplicaEf(G, p, { pop: -1, prest: -1 }, true); return 'Você se enquadra. A direção relaxa; quem votou em você pela independência estranha.'; }
+      if (k === 'peitar') {
+        K().aplicaEf(G, p, { fama: 4, pop: 2 }, true); p.partidoRel = Math.max(0, p.partidoRel - 18);
+        if (dom === 'ideologica' && U.chance(0.45)) { var alvo = c.partidos.filter(function (x) { return x.id !== p.partido && x.cad > 3; }).sort(function (a, b) { return PG.eleicoes.dist(a.pos, p.pos) - PG.eleicoes.dist(b.pos, p.pos); })[0]; var m = alvo ? K().trocaPartido(G, p, alvo.id, true) : ''; PG.mundo.noticia(G, c.id, 'O ' + (pa ? pa.sigla : 'partido') + ' expulsa ' + p.nome + ' por infidelidade.' + (alvo ? ' Acolhido(a) pelo ' + alvo.sigla + '.' : ''), 'jogador', { valencia: -0.5 }); return 'Expulso(a). ' + (m || ''); }
+        if (dom === 'fisiologica') { p.semFundoAte = G.t + 12; return 'A direção corta seu fundo eleitoral e seus indicados por um ano.'; }
+        return 'Você sustenta a posição. A direção engole, mas não esquece.';
+      }
+      var dest = c.partidos.filter(function (x) { return x.id !== p.partido && x.cad > 2; }).sort(function (a, b) { return PG.eleicoes.dist(a.pos, p.pos) - PG.eleicoes.dist(b.pos, p.pos); })[0];
+      return dest ? K().trocaPartido(G, p, dest.id) : 'Nenhuma legenda quer você agora.';
     }
     function disputar(G) {
       var p = G.jogador, c = pais(G), pa = U.byId(c.partidos, p.partido);
@@ -59,7 +93,17 @@
       PG.mundo.noticia(G, c.id, 'A direção do ' + pa.sigla + ' derrota ' + p.nome + ' na convenção do partido.', 'jogador', { valencia: -0.6 });
       return { msg: 'Você perdeu a convenção. A direção não vai esquecer.' };
     }
-    function fundar(G, nome) {
+    var BARREIRA = { br: 2.5, pt: 0, us: 0, fr: 1, de: 5, es: 3, it: 3, uk: 0, ar: 1.5, mx: 3 };
+    // após a eleição legislativa: partido novo abaixo da cláusula perde fundo, tempo de TV e estrutura
+    function barreira(G, c, r) {
+      var lim = BARREIRA[c.id] || 0;
+      r.forEach(function (x) {
+        var pa = U.byId(c.partidos, x.id); if (!pa || !pa.novo || pa.barreiraVista === G.t) return; pa.barreiraVista = G.t;
+        if (lim && x.pct < lim) { pa.barrado = true; if (c.id === 'de') pa.cad = 0; PG.mundo.noticia(G, c.id, 'O ' + pa.sigla + ' fica abaixo da cláusula de barreira (' + U.fmt(x.pct, 1) + '% contra ' + lim + '%): ' + (c.id === 'de' ? 'fora do Bundestag.' : 'perde fundo partidário e tempo de TV.'), pa.id === G.jogador.partido ? 'jogador' : 'eleicao', { valencia: -0.6 }); }
+        else { pa.barrado = false; pa.novo = false; if (pa.id === G.jogador.partido) { PG.mundo.noticia(G, c.id, 'O ' + pa.sigla + ', de ' + G.jogador.nome + ', supera a cláusula de barreira com ' + U.fmt(x.pct, 1) + '% e se consolida.', 'jogador', { valencia: 0.8 }); if (PG.meta) PG.meta.marco(G, 'consolidou o próprio partido nas urnas'); } }
+      });
+    }
+    function fundar(G, nome, ideoId) {
       var p = G.jogador, c = pais(G);
       if (p.novoPartido && !p.novoPartido.feito) return { erro: 'Seu partido já está em formação.' };
       if (p.novoPartido && p.novoPartido.feito && G.t - p.novoPartido.ate < 48) return { erro: 'Você fundou um partido há pouco tempo. Ninguém leva a sério quem funda um partido por ano.' };
@@ -68,12 +112,14 @@
       p.capital -= 25; p.fundos -= 250;
       var nomes = ['Movimento Renovação', 'Partido da Nova Política', 'Aliança Cidadã', 'Partido do Futuro', 'Rede Democrática', 'Movimento Brasil Novo', 'Partido Popular Progressista'];
       var nm = nome || U.pick(nomes), sig = nm.split(' ').filter(function (w) { return w.length > 2; }).map(function (w) { return w[0]; }).join('').toUpperCase().slice(0, 4);
+      var base0 = sig, nn = 2; while (c.partidos.some(function (x) { return x.sigla === sig; })) sig = base0 + (nn++ === 2 ? 'N' : nn);
       var exige = { br: '547 mil assinaturas válidas em nove estados', pt: '7.500 assinaturas', us: 'registro estadual e assinaturas em cada estado', uk: 'registro na Comissão Eleitoral', fr: 'registro como associação e financiamento', de: 'estatuto, programa e direção eleita', es: 'registro no Ministério do Interior', it: 'estatuto e simbolo registrados', ar: 'filiados em cinco distritos', mx: 'assembleias em 20 estados e 0,26% do eleitorado' }[c.id] || 'registro legal';
-      p.novoPartido = { nome: nm, sigla: sig, cor: U.pick(['#7c3aed', '#0d9488', '#db2777', '#ca8a04', '#4f46e5']), ate: G.t + (c.id === 'br' ? 10 : 5), desde: G.t };
+      var reg = (PG.REGIOES && PG.REGIOES[c.id] || []).length;
+      p.novoPartido = { nome: nm, sigla: sig, ideo: ideoId && U.byId(PG.IDEOLOGIAS, ideoId) ? ideoId : p.ideo, regioes: reg ? Math.min(reg, Math.max(3, Math.round(reg / 3))) : 0, cor: U.pick(['#7c3aed', '#0d9488', '#db2777', '#ca8a04', '#4f46e5']), ate: G.t + (c.id === 'br' ? 10 : 5), desde: G.t };
       PG.mundo.noticia(G, c.id, p.nome + ' lança o ' + nm + ' e começa a coleta para o registro (' + exige + ').', 'jogador', { valencia: 0.3 });
       return { msg: 'Coleta para o registro do ' + nm + ' (' + sig + ') começou: ' + exige + '. Resultado em ' + U.dataLonga(p.novoPartido.ate) + '.' };
     }
-    return { mes: mes, disputar: disputar, fundar: fundar };
+    return { mes: mes, disputar: disputar, fundar: fundar, correntes: correntes, dominante: dominante, infidelidade: infidelidade, decidirInfiel: decidirInfiel, barreira: barreira, BARREIRA: BARREIRA };
   })();
 
   // ===================== CONTRATO DE COALIZÃO =====================
@@ -153,16 +199,23 @@
   // ===================== EQUIPE =====================
   PG.equipe = (function () {
     var FUNCOES = [
-      { id: 'gabinete', nome: 'Chefe de gabinete', efeito: 'Organiza a agenda (+1 ponto a partir do nível 4) e melhora a leitura dos bastidores.' },
+      { id: 'articulador', nome: 'Articulador(a) político(a)', gab: true, efeito: 'Lê o plenário: estreita a faixa do placar e, no nível 4 ou mais, abre um quinto espaço na agenda.' },
+      { id: 'comunicacao', nome: 'Diretor(a) de comunicação', gab: true, efeito: 'Amplifica o que viraliza a seu favor e contém o que viraliza contra; suaviza a cobertura negativa.' },
+      { id: 'economista', nome: 'Conselheiro(a) econômico(a)', gab: true, efeito: 'Previsões melhores de inflação e mercado; acalma investidores quando você erra.' },
+      { id: 'juridico', nome: 'Assessor(a) jurídico(a) e de inteligência', gab: true, efeito: 'Defesa em investigações, risco nos tribunais e alerta de dossiês contra você.' },
       { id: 'marketing', nome: 'Marqueteiro(a)', efeito: 'Campanhas rendem mais e a notoriedade cresce mais rápido.' },
-      { id: 'tesoureiro', nome: 'Tesoureiro(a)', efeito: 'Arrecada mais para a campanha. Um tesoureiro desleal é bomba-relógio.' },
-      { id: 'imprensa', nome: 'Assessor(a) de imprensa', efeito: 'Suaviza a cobertura negativa e emplaca notas positivas.' },
-      { id: 'advogado', nome: 'Advogado(a)', efeito: 'Defesa em investigações e processos.' }
+      { id: 'tesoureiro', nome: 'Tesoureiro(a)', efeito: 'Arrecada mais para a campanha. Um tesoureiro desleal é bomba-relógio.' }
     ];
-    function lista(p) { return p.equipe || (p.equipe = {}); }
+    var MIGRA = { gabinete: 'articulador', imprensa: 'comunicacao', advogado: 'juridico' };
+    function lista(p) { var e = p.equipe || (p.equipe = {}); for (var v in MIGRA) if (e[v]) { if (!e[MIGRA[v]]) e[MIGRA[v]] = e[v]; delete e[v]; } return e; }
+    // o dilema: técnicos brilhantes têm ambição própria (e vazam); leais de confiança são mais fracos
     function candidatos(G, funcao) {
       var c = pais(G);
-      return [1, 2, 3].map(function (i) { var nivel = U.clamp(Math.round(1 + U.rand() * 4 + (i === 3 ? 0.6 : 0)), 1, 5); return { nome: U.nome(c.def.lang), nivel: nivel, lealdade: Math.round((0.35 + U.rand() * 0.6) * 100) / 100, salario: nivel * 6 + U.rint(0, 6) }; });
+      return [0, 1, 2].map(function (i) {
+        var nivel = i === 0 ? U.rint(4, 5) : i === 1 ? U.rint(2, 4) : U.rint(1, 2);
+        var leal = i === 0 ? 0.25 + U.rand() * 0.3 : i === 1 ? 0.45 + U.rand() * 0.3 : 0.82 + U.rand() * 0.15;
+        return { nome: U.nome(c.def.lang), nivel: nivel, lealdade: Math.round(leal * 100) / 100, salario: nivel * 6 + U.rint(0, 6), perfil: ['técnico(a) disputado(a) no mercado', 'quadro experiente do partido', 'pessoa de confiança, de longa data'][i] };
+      });
     }
     function contratar(G, funcao, cand) {
       var p = G.jogador, e = lista(p);
@@ -177,19 +230,30 @@
       if (x.lealdade < 0.5 && (p.provas || []).length && U.chance(0.35)) { PG.mundo.noticia(G, p.pais, 'Ex-assessor(a) de ' + p.nome + ', ' + x.nome + ', dá entrevista e conta bastidores do gabinete.', 'jogador', { valencia: -1.2 }); K().aplicaEf(G, p, { rep: -4 }, true); p.risco = Math.min(1, (p.risco || 0) + 0.1); }
       return { msg: x.nome + ' foi desligado(a).' };
     }
-    function nivel(G, f) { var p = G.jogador, x = p && p.equipe && p.equipe[f]; return x ? x.nivel : 0; }
-    function forte(G) { return nivel(G, 'gabinete') >= 4 || nivel(G, 'articulador') >= 4; }
-    function precisao(G) { return U.clamp(0.3 + nivel(G, 'gabinete') * 0.12, 0.3, 0.9); }
+    function nivel(G, f) { var p = G.jogador; if (!p) return 0; lista(p); var x = p.equipe[MIGRA[f] || f]; return x ? x.nivel : 0; }
+    function forte(G) { return nivel(G, 'articulador') >= 4; }
+    function precisao(G) { return U.clamp(0.3 + nivel(G, 'articulador') * 0.12, 0.3, 0.9); }
+    // previsão de inflação em 12 meses: a faixa estreita com um bom conselheiro econômico
+    function previsao(G, c) { var e = c.eco, nv = nivel(G, 'economista'); var centro = e.inf * 0.55 + (e.ancora != null ? e.ancora : e.inf) * 0.45 + U.gauss() * (1.2 - nv * 0.2) * 0.3; var f = Math.max(0.4, 2.6 - nv * 0.45); return { centro: centro, faixa: f, nivel: nv }; }
     function mes(G) {
       var p = G.jogador, e = lista(p), total = 0;
       for (var f in e) total += e[f].salario;
       if (total) { p.fundos -= total; if (p.fundos < 0) { p.fundos = 0; var f1 = Object.keys(e)[0]; K().registro(G, p, 'Sem dinheiro para pagar a equipe: ' + e[f1].nome + ' pediu demissão.'); delete e[f1]; } }
       if (nivel(G, 'tesoureiro')) p.fundos += nivel(G, 'tesoureiro') * 6;
       if (nivel(G, 'marketing') && p.candidatura && p.candidatura.t - G.t <= 3) p.campanha = Math.min(100, (p.campanha || 0) + nivel(G, 'marketing'));
-      if (nivel(G, 'advogado') && p.investigacao) p.investigacao.defesa = Math.max(p.investigacao.defesa || 0, Math.floor(nivel(G, 'advogado') / 2));
+      if (nivel(G, 'juridico') && p.investigacao) p.investigacao.defesa = Math.max(p.investigacao.defesa || 0, Math.floor(nivel(G, 'juridico') / 2));
+      if (nivel(G, 'juridico')) p.risco = Math.max(0, (p.risco || 0) - nivel(G, 'juridico') * 0.002);
+      // vazamentos de quem é brilhante e pouco leal
+      Object.keys(e).forEach(function (f) {
+        var x = e[f]; if (!x || x.nivel < 3 || x.lealdade >= 0.5 || !U.chance(0.018 * (1 - x.lealdade) * 2)) return;
+        var fn = U.byId(FUNCOES, f); x.vazou = (x.vazou || 0) + 1;
+        K().aplicaEf(G, p, { rep: -2, prest: -1 }, true); p.capital = Math.max(0, (p.capital || 0) - 4);
+        PG.mundo.noticia(G, p.pais, 'Bastidores: ' + U.pick(['conversas internas do gabinete de ' + p.nome + ' chegam à imprensa', 'assessor(a) de ' + p.nome + ' contradiz o chefe em off a jornalistas', 'planilha de negociações do gabinete de ' + p.nome + ' vaza']) + '.', 'jogador', { valencia: -0.8 });
+        K().registro(G, p, 'Vazamento no gabinete. Suspeita: ' + x.nome + ' (' + (fn ? fn.nome.toLowerCase() : f) + ').');
+      });
       if (e.tesoureiro && e.tesoureiro.lealdade < 0.45 && U.chance(0.01)) { p.provas = p.provas || []; p.provas.push({ tipo: 'caixa dois do tesoureiro', t: G.t }); p.risco = Math.min(1, (p.risco || 0) + 0.12); K().registro(G, p, 'Seu tesoureiro andou recebendo "doações" por fora em seu nome.'); }
     }
-    return { FUNCOES: FUNCOES, candidatos: candidatos, contratar: contratar, demitir: demitir, nivel: nivel, precisao: precisao, forte: forte, mes: mes };
+    return { FUNCOES: FUNCOES, candidatos: candidatos, contratar: contratar, demitir: demitir, nivel: nivel, precisao: precisao, forte: forte, previsao: previsao, lista: lista, mes: mes };
   })();
 
   // ===================== LEGADO, FAMÍLIA, SAÚDE E DINASTIA =====================
@@ -294,7 +358,8 @@
       if (gov.length) L.push({ txt: gov[0].txt, alvo: 'governo', sent: c.aprov < 40 ? -1 : U.chance(0.5) ? 1 : -1, alcance: U.rint(3, 10) });
       while (L.length < 3) L.push({ txt: 'Assunto do momento: ' + U.pick(MEMES), alvo: 'geral', sent: U.chance(0.4) ? 1 : -1, alcance: U.rint(1, 9) });
       L = L.slice(0, 3);
-      var com = PG.equipe ? PG.equipe.nivel(G, 'comunicacao') || PG.equipe.nivel(G, 'imprensa') : 0;
+      var com = PG.equipe ? PG.equipe.nivel(G, 'comunicacao') : 0;
+      if (G.viralExtra && G.viralExtra.t >= G.t - 1) { L.unshift(G.viralExtra); G.viralExtra = null; }
       L.forEach(function (x) {
         if (x.alvo === 'jogador') { var d = x.sent * w * 2 * (x.sent < 0 ? (1 - com * 0.12) : (1 + com * 0.08)); K().aplicaEf(G, p, { pop: Math.round(d), fama: Math.round(w * x.alcance / 2) }, true); }
         if (x.alvo === 'governo') c.aprovExtra = (c.aprovExtra || 0) + x.sent * w * 1.5;
@@ -305,7 +370,7 @@
   })();
 
   PG.vida = {
-    mes: function (G) { PG.civil.viral(G); PG.partido.mes(G); PG.coalizao.mes(G); PG.diplo.mes(G); PG.equipe.mes(G); PG.legado.mes(G); PG.civil.mes(G); },
-    decidir: function (G, d, k) { if (d.tipo === 'cupula') return PG.diplo.decidir(G, d, k); if (d.tipo === 'fake') return PG.civil.decidir(G, d, k); return null; }
+    mes: function (G) { PG.civil.viral(G); PG.partido.mes(G); PG.partido.infidelidade(G); PG.atores.conspiracao(G); PG.coalizao.mes(G); PG.diplo.mes(G); PG.equipe.mes(G); PG.legado.mes(G); PG.civil.mes(G); },
+    decidir: function (G, d, k) { if (d.tipo === 'infiel') return PG.partido.decidirInfiel(G, d, k); if (d.tipo === 'conspira') return PG.atores.decidirConspira(G, d, k); if (d.tipo === 'cupula') return PG.diplo.decidir(G, d, k); if (d.tipo === 'fake') return PG.civil.decidir(G, d, k); return null; }
   };
 })();

@@ -728,3 +728,9 @@ details.impacto summary::before { display: none; }
 .viral { display: flex; gap: 8px; align-items: baseline; font-size: .84rem; padding: 4px 0; border-bottom: 1px dashed var(--line); }
 .viral b { font-family: var(--f-mono); font-size: .74rem; white-space: nowrap; }
 .viral.pos b { color: var(--good); } .viral.neg b { color: var(--bad); }
+
+/* correntes internas */
+.correntes { margin-top: 12px; display: grid; gap: 4px; }
+.cr-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--line); }
+.cr-bar i { display: block; height: 100%; }
+.cr-pragmatica { background: var(--accent, #b08d57); } .cr-ideologica { background: var(--bad, #b3261e); } .cr-fisiologica { background: var(--muted, #777); }
