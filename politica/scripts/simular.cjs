@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/data/eventos.js','js/data/europa.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/sistema.js','js/motor/tramitacao.js','js/motor/judiciario.js','js/motor/crise.js','js/motor/vida.js','js/motor/meta.js','js/motor/atores.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/sistema.js','js/motor/tramitacao.js','js/motor/judiciario.js','js/motor/crise.js','js/motor/vida.js','js/motor/meta.js','js/motor/atores.js','js/motor/geo.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });

@@ -6,6 +6,27 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v1.0 — Próxima Geração
+
+O jogo continua 100% funcional sem IA. Quando ligada, a IA devolve um pacote estruturado (narração, tom detectado, promessas feitas e efeitos pretendidos) e o motor aplica limites rígidos a todos os números.
+
+- **Políticos reais humanizados:** ambição, lealdade, competência, ideologia, ego/teimosia e tom retórico. Cometem gafes, dão declarações explosivas que mexem com o mercado e a diplomacia, mudam de posição por oportunismo, traem a coalizão e insistem em medidas impopulares. Crimes (propina, dossiê ilegal, condenação) continuam restritos a personagens fictícios.
+- **Loop mensal em 4 fases** (briefing, agenda, arena, fechamento) com capital político, credibilidade, notoriedade e estresse; agenda de 3 a 5 espaços e revelação progressiva por degrau da carreira (Tier 0 a 5).
+- **12 grupos sociais** com pesos calibrados por país (apoio, mobilização e radicalização) e quatro respostas à rua: negociar, ignorar, judicializar ou reprimir.
+- **Economia em duas velocidades:** o mercado reage na hora; emprego, PIB e desigualdade respondem meses depois. Câmbio contamina a inflação, a população envelhece e eventos climáticos extremos cobram a conta.
+- **Plenário com neblina:** placar em faixa, risco de traição de quem fechou acordo, táticas de desidratar, jabuti, emendas, pressão da rua e dossiê (só contra fictícios).
+- **Promessas registradas** em debates, comícios e entrevistas; quebrá-las custa credibilidade com a frase exata citada pela imprensa.
+- **Termômetro Digital:** três assuntos virais por mês; o peso das redes cresce de 2025 a 2050.
+- **Banco central:** ao fim do mandato do presidente do BC, o chefe de governo escolhe entre técnico, aliado, heterodoxo ou recondução, com efeitos em juros, inflação e expectativas.
+- **CPIs em turnos:** quem está na comissão escolhe a jogada do mês (depoente explosivo, quebra de sigilo, vazamento, negociar o relatório); o governo responde trocando membros, levando contradepoentes ou recorrendo à Justiça.
+- **Gabinete de 4 assessores** (articulador, comunicação, economista, jurídico/inteligência) com o dilema de sempre: técnicos brilhantes vazam, os leais enxergam menos.
+- **Partidos por dentro:** correntes pragmática, ideológica e fisiológica; punição por infidelidade; partido novo com ideologia escolhida, assinaturas regionais e cláusula de barreira.
+- **Vazamentos por formato:** tabloide, jornal econômico, jornal de referência, telejornal na véspera da votação ou perfis anônimos nas redes.
+- **Rivais autônomos** que conspiram pela sua vaga e exploram seus erros.
+- **Contágio geopolítico:** petróleo e commodities, crise da dívida do euro com intervenção do BCE, procedimento por déficit excessivo da UE e resgates do FMI com condições.
+- **Tier 5 ativo:** decisões como chefe da ONU, FMI, OMC, OMS, OTAN, Banco Mundial e instituições europeias.
+- **Apadrinhamento** de até dois jovens políticos (herdeiros possíveis que podem romper), vida fora do cargo (cabo eleitoral, palestras) e o **Veredito da História**: leis que sobrevivem 20 anos, projeção da economia, classificação (Estadista, Reformista, Populista, Sobrevivente ou Pária) e obituário.
+
 ## Novidades da v0.9 — o jogo vira simulador
 - **Mesa do mês**: o mês começa com capas, mercado e alertas dos assessores (votações, promessas em risco, parecer pendente, greves, CPIs); você gasta a agenda, enfrenta a arena e fecha o mês. Cada fase da carreira (baixo clero, oposição, base, ministro, chefe de governo, poder internacional) tem foco e mecânicas próprias, e telas como Economia e Mundo destravam com o cargo.
 - **Capital político e credibilidade**: moeda para pautar, liberar emendas, abrir CPI e indicar juízes. Promessas públicas rendem votos e ficam registradas: fazer o contrário vira manchete ("estelionato eleitoral").

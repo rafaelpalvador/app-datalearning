@@ -348,7 +348,7 @@ PG.crise = (function () {
       msg = K().aplicaEf(G, p, ef);
       PG.mundo.noticia(G, c.id, p.nome + (k === 'apoiar' ? ' apoia a decisão do governo' : k === 'criticar' ? ' critica duramente o governo' : ' apresenta uma alternativa') + ' sobre a ' + d.titulo.split(':')[0].toLowerCase() + '.', 'jogador');
     }
-    else { var mv = PG.vida ? PG.vida.decidir(G, d, k) : null; if (mv != null) msg = mv; }
+    else { var mv = PG.geo ? PG.geo.decidir(G, d, k) : null; if (mv == null && PG.vida) mv = PG.vida.decidir(G, d, k); if (mv != null) msg = mv; }
     d.feita = true; d.escolha = (d.opcoes.filter(function (o) { return String(o.k) === String(k); })[0] || {}).txt; d.resultado = msg;
     return { msg: msg };
   }

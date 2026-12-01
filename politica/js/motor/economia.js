@@ -60,6 +60,7 @@ PG.eco = (function () {
   function passo(G, c, ze) {
     var E = c.eco, P = c.par, est = c.detalhado ? estrutural(G, c) : (c.extra || { pib: 0, inf: 0, des: 0, def: 0, gini: 0 });
     var ch = choques(G, c);
+    if (PG.geo) { var gx = PG.geo.choquesExtra(G, c); ch.pib += gx.pib; ch.inf += gx.inf; ch.conf += gx.conf; }
     c.est = est;
     var potencial = P.potencial + (est.pib || 0);
     var juroReal = E.juros - E.inf;

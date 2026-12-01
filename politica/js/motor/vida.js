@@ -288,7 +288,9 @@
     // a carreira continua com um herdeiro: filho(a) ou afilhado(a) político(a)
     function herdeiro(G, quem) {
       var p = G.jogador, c = G.paises[p.pais];
-      var nome = quem === 'filho' && p.familia && p.familia.filhos[0] ? p.familia.filhos[0].nome : U.nome(c.def.lang);
+      var afi = (p.afilhados || []).map(function (id) { return U.byId(c.politicos || [], id); }).filter(function (n) { return n && !n.rompeu; })[0];
+      var nome = quem === 'filho' && p.familia && p.familia.filhos[0] ? p.familia.filhos[0].nome : afi ? afi.nome : U.nome(c.def.lang);
+      if (quem !== 'filho' && afi) c.politicos = c.politicos.filter(function (n) { return n !== afi; });
       var idade = quem === 'filho' && p.familia && p.familia.filhos[0] ? Math.max(25, U.ano(G.t) - p.familia.filhos[0].nasc) : U.rint(28, 40);
       var antigo = p, leg = calcula(G);
       var novo = PG.carreira.novoJogador(G, { nome: nome, idade: idade, pais: p.pais, partido: p.partido, ideo: p.ideo, formacao: 'advogado', inicio: 'nenhum', base: p.base, semReinicio: true });

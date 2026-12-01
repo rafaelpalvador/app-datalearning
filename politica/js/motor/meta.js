@@ -37,7 +37,7 @@ PG.meta = (function () {
 
   // ===================== memória viva (para a IA e para os jornais) =====================
   function marco(G, txt) { var p = G.jogador; if (!p) return; p.marcos = p.marcos || []; p.marcos.unshift({ t: G.t, txt: String(txt).slice(0, 180) }); if (p.marcos.length > 30) p.marcos.length = 30; }
-  function memoriaTexto(G) { var p = G.jogador; return (p.marcos || []).slice(0, 14).map(function (m) { return '- ' + U.data(m.t) + ': ' + m.txt; }).join('\n'); }
+  function memoriaTexto(G) { var p = G.jogador; return (p.marcos || []).slice(0, 15).map(function (m) { return '- ' + U.data(m.t) + ': ' + m.txt; }).join('\n'); }
 
   // ===================== conquistas =====================
   var CONQ = [
