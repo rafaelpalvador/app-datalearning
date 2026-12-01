@@ -231,7 +231,8 @@ PG.leg = (function () {
     var lider = PG.mundo.partidoChefe(c);
     var jogadorChefe = PG.carreira.ehChefeGoverno(G.jogador, c);
     if (lider && !jogadorChefe && U.chance(0.33)) {
-      var esc = escolhePolitica(G, c, lider.pos, true);
+      var doContrato = PG.coalizao && U.chance(0.5) ? PG.coalizao.proposta(G, c) : null;
+      var esc = doContrato ? { id: doContrato, revogar: false } : escolhePolitica(G, c, lider.pos, true);
       if (esc) {
         var b = criar(G, c, esc.id, esc.revogar, { tipo: 'governo', nome: 'Governo', partido: lider.id });
         PG.mundo.noticia(G, c.id, 'Governo envia ao Parlamento: "' + nomeProjeto(b) + '".', 'leg');

@@ -253,6 +253,7 @@ PG.mundo = (function () {
     if (jog) PG.carreira.revisaFuncoes(G, jog, c);
     noticia(G, c.id, (motivo ? motivo + ' ' : '') + chefe + ' (' + formador.sigla + ') forma governo com ' + coal.map(function (p) { return p.sigla; }).join(', ') + (c.gov.minoria ? ' — governo minoritário (' + soma + ' de ' + c.def.camara.total + ' cadeiras).' : ' — maioria de ' + soma + ' cadeiras.'), 'governo');
     if (anterior && anterior !== formador.id) c.aprov = 48;
+    if (PG.coalizao) PG.coalizao.criar(G, c);
   }
 
   // Coalizão de apoio ao presidente (presidencialismo de coalizão)
@@ -269,6 +270,7 @@ PG.mundo = (function () {
     c.gov.coal = coal.map(function (p) { return p.id; });
     c.gov.minoria = soma < maj;
     c.gov.ministros = montaMinisterio(G, c);
+    if (PG.coalizao && G.t > 0) PG.coalizao.criar(G, c);
   }
 
   function estabilidade(G, c) {

@@ -195,7 +195,12 @@ PG.ui = (function () {
   }
 
   function abaGabinete(G) {
-    var p = G.jogador, c = G.paises[p.pais], h = mesaHTML(G);
+    var p = G.jogador, c = G.paises[p.pais], h = '';
+    if (p.aposentado) { var LG = PG.legado.calcula(G); h += '<section class="card alert"><span class="eyebrow">Fim de carreira</span><h2>' + esc(p.nome) + (p.morreu ? ' (in memoriam)' : '') + '</h2><p>' + esc(LG.frase) + ' Legado: <b>' + LG.nota + '</b>/100.</p><p class="small">A política não acaba com você. Continue a história com um herdeiro político, que herda parte da sua notoriedade, dos seus aliados e dos seus inimigos.</p><div class="row">' + (p.familia && p.familia.filhos.length ? '<button class="btn primary" data-a="herdeiro" data-v="filho">Continuar com ' + esc(p.familia.filhos[0].nome) + '</button>' : '') + '<button class="btn" data-a="herdeiro" data-v="afilhado">Continuar com um afilhado político</button><button class="btn ghost" data-a="novo">Novo jogo</button></div></section>'; }
+    h += mesaHTML(G);
+    if (c.contrato && K.ehChefeGoverno(p, c) && c.gov.coal.length > 1) h += '<section class="card"><div class="row between"><h3>Contrato de coalizão</h3><span class="pill">prazo ' + U.data(c.contrato.prazo) + '</span></div>' +
+      c.contrato.pontos.map(function (pt) { var pa = U.byId(c.partidos, pt.parceiro), ok = !!c.leis[pt.pol]; return '<div class="dever ' + (ok ? 'ok' : 'pend') + '"><b>' + (ok ? 'cumprido' : 'devendo') + '</b><span class="small">Prometido ao ' + esc(pa ? pa.sigla : pt.parceiro) + ': aprovar "' + esc(PG.eco.POL[pt.pol].nome) + '"</span></div>'; }).join('') +
+      c.contrato.linhas.map(function (l) { var pa = U.byId(c.partidos, l.parceiro); return '<div class="dever"><b>linha vermelha</b><span class="small">O ' + esc(pa ? pa.sigla : l.parceiro) + ' sai do governo se "' + esc(PG.eco.POL[l.pol].nome) + '" virar lei.</span></div>'; }).join('') + '</section>';
     (G.decisoes || []).filter(function (d) { return !d.feita || d.t === G.t; }).forEach(function (d) {
       if (d.feita) { h += '<section class="card"><span class="eyebrow">' + esc(d.titulo) + ' · decidido</span><p class="small"><b>Você:</b> ' + esc(d.escolha || '') + '</p>' + (d.resultado ? '<p class="small">' + esc(d.resultado) + '</p>' : '') + '</section>'; return; }
       h += '<section class="card alert crise-card"><span class="eyebrow">' + (d.tipo === 'crise' ? 'Crise · etapa ' + d.etapa + ' de ' + d.total : d.tipo === 'greve' ? 'Greve' : 'Posicionamento') + '</span><h2>' + esc(d.titulo) + '</h2><p>' + esc(d.texto) + '</p><div class="opcao-lista">' + d.opcoes.map(function (o) { return '<button class="opcao" data-a="crDecidir" data-id="' + d.id + '" data-v="' + o.k + '"><span class="tt">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
@@ -300,6 +305,28 @@ PG.ui = (function () {
         '<div class="scroll-x"><table class="t"><tr><th>Bancada</th><th>Sim</th><th>Não</th><th>Ausentes</th></tr>' + (ult.partidos || []).map(function (x) { return '<tr><td><span class="partido-chip"><i style="background:' + x.cor + '"></i>' + esc(x.sigla) + '</span></td><td class="n">' + x.sim + '</td><td class="n">' + x.nao + '</td><td class="n">' + x.abst + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     return h + '</article>';
+  }
+  function equipeHTML(G) {
+    var p = G.jogador, e = p.equipe || {};
+    var h = '<section class="card" id="equipe"><div class="row between"><h3>Sua equipe</h3><span class="small muted">Folha mensal: ' + U.fmt(Object.keys(e).reduce(function (s, k) { return s + e[k].salario; }, 0)) + ' mil</span></div><div class="equipe">';
+    PG.equipe.FUNCOES.forEach(function (f) {
+      var x = e[f.id];
+      h += '<div class="eq"><span class="eyebrow">' + esc(f.nome) + '</span>' + (x ? '<b>' + esc(x.nome) + '</b><span class="small">Nível ' + '★'.repeat(x.nivel) + '☆'.repeat(5 - x.nivel) + ' · ' + x.salario + ' mil/mês · lealdade ' + PG.sis.estima(G, x.lealdade, x.nome) + '</span><button class="btn sm ghost" data-a="eqDemitir" data-v="' + f.id + '">Demitir</button>' : '<span class="small muted">' + esc(f.efeito) + '</span><button class="btn sm" data-a="eqVer" data-v="' + f.id + '">Contratar</button>') + '</div>';
+    });
+    h += '</div>';
+    if (UI.eqFuncao) {
+      UI.eqCands = UI.eqCands && UI.eqCands.f === UI.eqFuncao ? UI.eqCands : { f: UI.eqFuncao, lista: PG.equipe.candidatos(G, UI.eqFuncao) };
+      h += '<div class="opcao-lista"><span class="eyebrow">Candidatos para ' + esc(U.byId(PG.equipe.FUNCOES, UI.eqFuncao).nome.toLowerCase()) + '</span>' + UI.eqCands.lista.map(function (x, i) { return '<button class="opcao" data-a="eqContratar" data-v="' + i + '"><span class="tt">' + esc(x.nome) + ' <span class="pill">' + x.salario + ' mil/mês</span></span><span class="small muted">Nível ' + '★'.repeat(x.nivel) + '☆'.repeat(5 - x.nivel) + ' · referências dizem lealdade ' + PG.sis.estima(G, x.lealdade, x.nome) + '</span></button>'; }).join('') + '</div>';
+    }
+    return h + '</section>';
+  }
+  function vidaHTML(G) {
+    var p = G.jogador; PG.legado.inicia(G, p);
+    var f = p.familia, L = PG.legado.calcula(G);
+    var h = '<div class="grid g2"><section class="card"><h3>Vida pessoal</h3><div class="stat ' + (p.saude < 40 ? 'bad' : '') + '"><span class="lbl">Saúde</span><span class="val">' + Math.round(p.saude) + '</span><div class="bar"><span style="width:' + p.saude + '%"></span></div></div>' +
+      '<p class="small">' + (f.conjuge ? 'Casado(a) com ' + esc(f.conjuge) + '. ' : 'Solteiro(a). ') + (f.filhos.length ? 'Filhos: ' + f.filhos.map(function (x) { return esc(x.nome) + ' (' + (U.ano(G.t) - x.nasc) + ')'; }).join(', ') + '.' : 'Sem filhos.') + '</p><p class="tiny muted">Agenda sempre lotada e idade avançada cobram da saúde.</p></section>';
+    h += '<section class="card"><h3>Como a história vai lembrar de você</h3><div class="legado"><b class="num">' + L.nota + '</b><span>' + esc(L.frase) + '</span></div>' + (L.marcas.length ? '<p class="small">Marcas: ' + L.marcas.map(esc).join(' · ') + '</p>' : '') + ((G.dinastia || []).length ? '<p class="small muted">Dinastia: ' + G.dinastia.map(function (d) { return esc(d.nome) + ' (legado ' + d.nota + ')'; }).join(' → ') + ' → ' + esc(p.nome) + '</p>' : '') + '</section></div>';
+    return h;
   }
   function tribunalHTML(G, c) {
     PG.jud.iniciar(G, c); var ct = c.corte; if (!ct) return '';
@@ -488,6 +515,7 @@ PG.ui = (function () {
     }).join('') + '</div></section>';
     h += '<div class="grid g2"><section class="card"><h3>Trajetória</h3>' + (p.historico.length ? '<div class="news">' + p.historico.slice().reverse().map(function (x) { var dd = K.cargoDef(p.pais, x.cargo); return '<div class="news-item"><span class="d">' + U.data(x.de) + '</span><span>' + esc(dd.titulo) + (x.area ? ' — ' + esc(PG.AREAS[x.area]) : '') + ' <span class="muted small">até ' + U.data(x.ate) + '</span></span></div>'; }).join('') + '</div>' : '<p class="empty">Ainda sem cargos encerrados.</p>') +
       '<h3>Leis aprovadas por você</h3>' + (p.leisAprovadas.length ? '<div class="row">' + p.leisAprovadas.map(function (l) { return '<span class="pill good">' + esc(l.nome) + '</span>'; }).join('') + '</div>' : '<p class="empty">Nenhuma ainda.</p>') + '</section>';
+    h += equipeHTML(G) + vidaHTML(G);
     var prs = (p.promessasPub || []).slice().reverse();
     h += '<section class="card"><div class="row between"><h3>Suas promessas públicas</h3><span class="pill ' + ((p.cred || 60) < 40 ? 'bad' : (p.cred || 60) > 70 ? 'good' : '') + '">credibilidade ' + Math.round(p.cred != null ? p.cred : 60) + '</span></div>' + (prs.length ? prs.map(function (x) { var pr = U.byId(PG.sis.PROMESSAS, x.id); return '<div class="dever ' + (x.estado === 'quebrada' ? 'pend' : x.cumpridaUma ? 'ok' : '') + '"><b>' + (x.estado === 'quebrada' ? 'quebrada' : x.cumpridaUma ? 'cumprida' : 'em pé') + '</b><span class="small">“' + esc(pr ? pr.txt : x.id) + '” — ' + U.data(x.t) + (x.estado === 'quebrada' ? ', quebrada em ' + U.data(x.quebradaEm) : '') + '</span></div>'; }).join('') : '<p class="empty">Nenhuma promessa pública ainda. Prometer rende apoio, mas fica registrado.</p>') + '</section>';
     h += '<section class="card"><h3>Conquistas</h3>' + (p.conquistas.length ? p.conquistas.map(function (x) { return '<div class="dever ok"><b>' + U.data(x.t) + '</b><span>' + esc(x.nome) + '</span></div>'; }).join('') : '<p class="empty">Nenhuma ainda.</p>') +
@@ -605,6 +633,7 @@ PG.ui = (function () {
           var ch = !err && x.tipo !== 'chefe_ambos' && x.tipo !== 'chefe_estado' && x.acesso === 'eleicao' ? (x.tipo.indexOf('exec') === 0 ? K.chanceExecutivo(G, p, c, x) : K.chanceLegislativa(G, p, c, x)) : null;
           return op(x.id, esc(x.titulo), err ? esc(err) : 'Eleição em ' + U.dataLonga(x.tipo === 'eu_mep' ? G.ue.proxEleicao : c.eleicoes[x.cal]), !!err, ch != null ? '<span class="pill">pesquisa hoje: ' + U.fmt(ch * 100, 0) + '%</span>' : '');
         }).join(''); break;
+      case 'movimento': corpo = PG.civil.movimentos(c).map(function (m) { var g = U.byId(PG.GRUPOS, m.grupo), rel = p.grupos[m.grupo] || 0; return op(m.nome, esc(m.nome), 'Representa: ' + esc(g.nome.toLowerCase()) + ' · relação atual ' + U.sinal(rel, 0)); }).join(''); break;
       case 'tema_cpi': corpo = PG.crise.TEMAS_CPI.map(function (t) { return op(t.id, 'Sobre ' + esc(t.nome), 'Precisa de ' + Math.ceil(c.def.camara.total / 3) + ' assinaturas. Governo com ' + Math.round(c.aprov) + '% de aprovação: ' + (c.aprov < 40 ? 'boas chances' : 'difícil') + '.', (c.cpis || []).some(function (x) { return x.tema === t.id && !x.fim; })); }).join(''); break;
       case 'npc_alvo': corpo = (c.politicos || []).filter(function (n) { return n.partido !== p.partido || n.rel < 0; }).sort(function (a, b) { return b.influencia - a.influencia; }).slice(0, 18).map(function (n) { return op(n.id, esc(n.nome) + ' (' + esc(PG.bast.sigla(c, n.partido)) + ')', esc(n.cargo) + ' · relação ' + Math.round(n.rel) + (p.dossies && p.dossies[n.id] ? ' · já tem dossiê' : ''), !!(p.dossies && p.dossies[n.id])); }).join(''); break;
       case 'npc_dossie': corpo = Object.keys(p.dossies || {}).map(function (id) { var n = U.byId(c.politicos, id), d = p.dossies[id]; return n ? op(id, esc(n.nome), 'Material: ' + esc(d.podre) + '.') : ''; }).join(''); break;
@@ -1257,6 +1286,10 @@ PG.ui = (function () {
       case 'apRever': apuracaoAbrir(G, [v], null); render(); return true;
       case 'ficha': UI.modal = { tipo: 'ficha' }; render(); return true;
       case 'dossie': UI.modal = { tipo: 'dossie', id: v }; render(); return true;
+      case 'eqVer': UI.eqFuncao = v; render(); return true;
+      case 'eqContratar': { var ce = UI.eqCands.lista[+v], rc = PG.equipe.contratar(G, UI.eqFuncao, ce); toast(rc.erro || rc.msg, !!rc.erro); if (!rc.erro) { UI.eqFuncao = null; UI.eqCands = null; } PG.jogo.salvar(G); render(); return true; }
+      case 'eqDemitir': { var rdm = PG.equipe.demitir(G, v); toast(rdm.erro || rdm.msg, !!rdm.erro); PG.jogo.salvar(G); render(); return true; }
+      case 'herdeiro': { var rh = PG.legado.herdeiro(G, v); toast(rh.msg); UI.aba = 'gabinete'; PG.jogo.salvar(G); render(); return true; }
       case 'crDecidir': { var rd = PG.crise.decidir(G, el.dataset.id, v); toast(rd.erro || rd.msg || 'Decisão tomada.', !!rd.erro); PG.jogo.salvar(G); render(); return true; }
       case 'indicarJuiz': { var ri = PG.jud.indicar(G, +v); toast(ri.erro || ri.msg, !!ri.erro); PG.jogo.salvar(G); render(); return true; }
       case 'bloqueada': toast(MOTIVO_BLOQUEIO[v] || 'Ainda não disponível no seu cargo.', true); return true;

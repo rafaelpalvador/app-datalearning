@@ -700,3 +700,9 @@ details.painel[open] > :not(summary) { margin-top: 10px; }
 .alertas li.n2 { border-left-color: var(--accent-2); }
 .mais-i.trancada { opacity: .5; }
 @media (max-width: 860px) { .mesa-grid { grid-template-columns: 1fr; } .mesa { padding: 14px; } .mesa-h h2 { font-size: 1.15rem; } }
+
+/* equipe e legado */
+.equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.eq { display: flex; flex-direction: column; gap: 4px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; align-items: flex-start; }
+.legado { display: flex; gap: 12px; align-items: center; }
+.legado b { font-family: var(--f-display); font-size: 2.4rem; font-weight: 900; color: var(--accent); }
