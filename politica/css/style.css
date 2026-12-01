@@ -608,7 +608,7 @@ h4.manchete { font-size: 1.04rem; }
 .site-corpo h3 { font-family: var(--f-body); font-weight: 700; font-size: 1.4rem; line-height: 1.2; letter-spacing: -.01em; }
 .site-corpo .sub { color: #555; font-size: .95rem; }
 .site-corpo .ilustra { border-radius: 8px; }
-.urgente { align-self: flex-start; background: var(--marca); color: #fff; font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; border-radius: 4px; }
+:not(article).urgente { align-self: flex-start; background: var(--marca); color: #fff; font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; border-radius: 4px; }
 .share { display: flex; gap: 14px; font-size: .8rem; color: #555; border-top: 1px solid #eee; padding-top: 8px; }
 /* tv */
 .frente.tv { background: #0f1115; color: #eef0f4; border-radius: 10px; }
@@ -720,3 +720,11 @@ details.impacto summary { display: flex; flex-wrap: wrap; gap: 4px 10px; font-we
 details.impacto summary::before { display: none; }
 .imp { white-space: nowrap; }
 .sheet > .eyebrow { text-align: center; }
+
+/* faixa de incerteza e redes */
+.pe-faixa { position: absolute; top: -3px; bottom: -3px; background: color-mix(in srgb, var(--good) 22%, transparent); border-radius: 99px; }
+.pe-bar i { position: relative; }
+.mesa-col.redes { grid-column: 1 / -1; }
+.viral { display: flex; gap: 8px; align-items: baseline; font-size: .84rem; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.viral b { font-family: var(--f-mono); font-size: .74rem; white-space: nowrap; }
+.viral.pos b { color: var(--good); } .viral.neg b { color: var(--bad); }

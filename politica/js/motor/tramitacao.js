@@ -78,7 +78,8 @@ PG.tram = (function () {
     var indecisos = (c.politicos || []).filter(function (n) { if (n.casa !== casa && !(n.presidente === casa)) return false; var pa = partidos.filter(function (x) { return x.id === n.partido; })[0]; return pa && pa.prob > 0.3 && pa.prob < 0.7; })
       .sort(function (a, b) { return b.influencia - a.influencia; }).slice(0, 6);
     partidos.sort(function (a, b) { return b.prob - a.prob; });
-    return { casa: casa, casaNome: casa === 'senado' && c.def.senado ? c.def.senado.nome : c.def.camara.nome, sim: Math.round(sim), total: total, precisa: precisa, tipo: L.tipo, margem: margem, partidos: partidos, indecisos: indecisos, chance: U.sigmoid((sim - precisa) / Math.max(4, margem * 0.8)) };
+    var traira = 0; Object.keys(bill.npc || {}).forEach(function (id) { var n = U.byId(c.politicos || [], id); if (n && n.lealdade < 0.55) traira += Math.round(n.influencia * (1 - n.lealdade) * 0.6); });
+    return { traira: traira, casa: casa, casaNome: casa === 'senado' && c.def.senado ? c.def.senado.nome : c.def.camara.nome, sim: Math.round(sim), total: total, precisa: precisa, tipo: L.tipo, margem: margem, partidos: partidos, indecisos: indecisos, chance: U.sigmoid((sim - precisa) / Math.max(4, margem * 0.8)) };
   }
 
   // ---------- táticas ----------
@@ -100,6 +101,9 @@ PG.tram = (function () {
     L.push({ id: 'jabuti', nome: f ? 'Aceitar um jabuti da ' + f.nome : 'Aceitar um jabuti', custo: 3, desc: 'A bancada pendura um trecho estranho ao projeto em troca dos votos. Pode virar escândalo e custar ao Tesouro.', ok: !!f && !bill.jabuti });
     L.push({ id: 'emendas', nome: 'Liberar emendas', custo: 10, desc: 'Verba para as bases dos deputados da coalizão. Funciona, custa capital político e dinheiro público.', ok: governo });
     L.push({ id: 'urgencia', nome: 'Pedir urgência', custo: 8, desc: 'Pula a comissão e vota ainda este mês.', ok: mandaPauta && naComissao });
+    L.push({ id: 'pressao', nome: 'Pressionar pela imprensa e pela rua', custo: 5, desc: 'Entrevistas, vídeos e atos convocados por aliados: se o povo apoia, os indecisos sentem o calor. Se não apoia, o tiro sai pela culatra.', ok: p.fama >= 25 });
+    var dos = Object.keys(p.dossies || {}).filter(function (id) { var n = U.byId(c.politicos || [], id); return n && !n.real && !n.coagido && (n.casa === casaDe(c, bill) || !n.casa); });
+    L.push({ id: 'dossie', nome: 'Usar um dossiê na votação', custo: 0, desc: dos.length ? 'Você tem material contra ' + U.byId(c.politicos, dos[0]).nome + '. Ele(a) e a turma dele(a) votam com você; o rastro fica.' : 'Você não tem dossiê de ninguém desta casa.', ok: dos.length > 0 });
     L.push({ id: 'adiar', nome: 'Adiar a votação', custo: 2, desc: 'Ganha um mês para costurar votos.', ok: true });
     L.push({ id: 'retirar', nome: 'Retirar o projeto', custo: 3, desc: 'Evita a derrota humilhante, mas é um recuo público.', ok: bill.autor.tipo === 'jogador' || (bill.autor.tipo === 'governo' && K.ehChefeGoverno(p, c)) });
     L.forEach(function (t) { if (t.custo > (p.capital || 0)) { t.ok = false; t.falta = true; } });
@@ -126,6 +130,17 @@ PG.tram = (function () {
       }
       case 'emendas': c.gov.coal.forEach(function (pid) { b.apoios[pid] = (b.apoios[pid] || 0) + 0.14; }); c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.04; return { msg: 'Emendas liberadas para a base. A coalizão se alinha.' };
       case 'urgencia': if (b.com) { var n = U.byId(c.politicos || [], b.com.relator); b.com.ate = G.t; aplicarParecer(G, c, b, 'favoravel', n ? n.nome : 'O relator de plenário'); } b.proxVotacao = G.t; return { msg: 'Urgência aprovada: "' + nome + '" vai a voto no fim deste mês.' };
+      case 'pressao': {
+        var ap = b.apoioPublico || 50;
+        if (ap >= 48) { b.apoioPublico = Math.min(80, ap + p.fama / 12); c.partidos.forEach(function (pa) { b.apoios[pa.id] = (b.apoios[pa.id] || 0) + 0.06; }); PG.mundo.noticia(G, c.id, 'Atos e campanha nas redes pressionam o Parlamento a aprovar "' + nome + '".', 'jogador', { valencia: 0.4 }); return { msg: 'A pressão funciona: o apoio popular sobe e os indecisos sentem o calor.' }; }
+        b.apoioPublico = Math.max(15, ap - 4); PG.carreira.aplicaEf(G, p, { pop: -2 }, true); return { msg: 'O tiro sai pela culatra: o projeto é impopular e a pressão vira contra você.' };
+      }
+      case 'dossie': {
+        var alvo = Object.keys(p.dossies || {}).filter(function (id) { var n = U.byId(c.politicos || [], id); return n && !n.real && !n.coagido; })[0];
+        var r = PG.crise.chantagear(G, alvo);
+        var n2 = U.byId(c.politicos, alvo); if (n2) { b.npc = b.npc || {}; b.npc[n2.id] = 1; }
+        return r.erro ? r : { msg: r.msg };
+      }
       case 'adiar': b.proxVotacao = Math.max(b.proxVotacao, G.t) + 1; return { msg: 'Votação adiada para ' + U.dataLonga(b.proxVotacao) + '.' };
       case 'retirar': b.estado = 'retirado'; b.fim = G.t; PG.mundo.noticia(G, c.id, (b.autor.tipo === 'jogador' ? p.nome : 'O governo') + ' retira "' + nome + '" de pauta para evitar a derrota.', 'jogador', { valencia: -0.4 }); return { msg: 'Projeto retirado.' };
     }

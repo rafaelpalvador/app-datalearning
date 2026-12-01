@@ -281,11 +281,31 @@
       else { K().aplicaEf(G, p, { pop: 2, fama: 3 }, true); if (p.candidatura) p.campanha = Math.min(100, (p.campanha || 0) + 6); p.provas = p.provas || []; p.provas.push({ tipo: 'disparo em massa', t: G.t }); p.risco = Math.min(1, (p.risco || 0) + 0.08); if (U.chance(0.25)) { K().aplicaEf(G, p, { rep: -6 }, true); PG.mundo.noticia(G, p.pais, 'Reportagem revela que a campanha de ' + p.nome + ' contratou disparos em massa de mensagens.', 'jogador', { valencia: -1.4 }); } msg = 'Os disparos viram o jogo nas redes. E deixam rastro.'; }
       return msg;
     }
-    return { movimentos: movimentos, reuniao: reuniao, mes: mes, decidir: decidir };
+    // Termômetro digital: os 3 assuntos que dominaram as redes no mês; o peso das redes cresce de 2025 a 2050
+    function pesoRedes(G) { return 0.2 + U.clamp((U.ano(G.t) - 2025) / 25, 0, 1) * 0.6; }
+    var MEMES = ['preço do café no supermercado', 'vídeo de bate-boca no plenário', 'calor recorde nas capitais', 'aumento da conta de luz', 'golpe do Pix com voz clonada', 'fila do posto de saúde', 'final do campeonato e briga de torcidas', 'show cancelado por falta de segurança'];
+    function viral(G) {
+      var p = G.jogador, c = pais(G), w = pesoRedes(G), L = [];
+      var minhas = G.noticias.filter(function (n) { return n.t === G.t - 1 && n.pais === c.id && n.tipo === 'jogador'; });
+      if (minhas.length && p.fama > 20) { var n = minhas[0]; L.push({ txt: n.txt, alvo: 'jogador', sent: n.valencia != null ? U.clamp(n.valencia, -2, 2) : (U.chance(0.5) ? 1 : -1), alcance: Math.round(p.fama / 10 + U.rand() * 4) }); }
+      var npcs = G.noticias.filter(function (n) { return n.t === G.t - 1 && n.pais === c.id && n.tipo === 'npc'; });
+      if (npcs.length) L.push({ txt: npcs[0].txt, alvo: 'npc', sent: -1, alcance: U.rint(2, 8) });
+      var gov = G.noticias.filter(function (n) { return n.t === G.t - 1 && n.pais === c.id && (n.tipo === 'governo' || n.tipo === 'crise'); });
+      if (gov.length) L.push({ txt: gov[0].txt, alvo: 'governo', sent: c.aprov < 40 ? -1 : U.chance(0.5) ? 1 : -1, alcance: U.rint(3, 10) });
+      while (L.length < 3) L.push({ txt: 'Assunto do momento: ' + U.pick(MEMES), alvo: 'geral', sent: U.chance(0.4) ? 1 : -1, alcance: U.rint(1, 9) });
+      L = L.slice(0, 3);
+      var com = PG.equipe ? PG.equipe.nivel(G, 'comunicacao') || PG.equipe.nivel(G, 'imprensa') : 0;
+      L.forEach(function (x) {
+        if (x.alvo === 'jogador') { var d = x.sent * w * 2 * (x.sent < 0 ? (1 - com * 0.12) : (1 + com * 0.08)); K().aplicaEf(G, p, { pop: Math.round(d), fama: Math.round(w * x.alcance / 2) }, true); }
+        if (x.alvo === 'governo') c.aprovExtra = (c.aprovExtra || 0) + x.sent * w * 1.5;
+      });
+      G.virais = L.map(function (x) { return { t: G.t, txt: String(x.txt).slice(0, 140), alvo: x.alvo, sent: x.sent, alcance: x.alcance, peso: Math.round(w * 100) }; });
+    }
+    return { movimentos: movimentos, reuniao: reuniao, mes: mes, decidir: decidir, viral: viral, pesoRedes: pesoRedes };
   })();
 
   PG.vida = {
-    mes: function (G) { PG.partido.mes(G); PG.coalizao.mes(G); PG.diplo.mes(G); PG.equipe.mes(G); PG.legado.mes(G); PG.civil.mes(G); },
+    mes: function (G) { PG.civil.viral(G); PG.partido.mes(G); PG.coalizao.mes(G); PG.diplo.mes(G); PG.equipe.mes(G); PG.legado.mes(G); PG.civil.mes(G); },
     decidir: function (G, d, k) { if (d.tipo === 'cupula') return PG.diplo.decidir(G, d, k); if (d.tipo === 'fake') return PG.civil.decidir(G, d, k); return null; }
   };
 })();

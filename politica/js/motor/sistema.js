@@ -53,6 +53,16 @@ PG.sis = (function () {
     return { msg: 'Promessa registrada: "' + pr.txt + '". Ela vai ser cobrada. ' + msg };
   }
 
+  // promessa feita no calor de um debate, comício ou entrevista: escolhe uma coerente com as ideias do jogador
+  function prometerAuto(G, origem) {
+    var p = G.jogador; iniciaJogador(p);
+    var feitas = p.promessasPub.filter(function (x) { return x.estado === 'viva'; }).map(function (x) { return x.id; });
+    var cands = PROMESSAS.filter(function (pr) { return feitas.indexOf(pr.id) < 0; }).map(function (pr) {
+      var s = 0; for (var g in pr.gr) s += pr.gr[g] * (p.grupos[g] || 0); return { pr: pr, s: s + U.gauss() * 40 };
+    }).sort(function (a, b) { return b.s - a.s; });
+    for (var i = 0; i < cands.length; i++) { var r = prometer(G, cands[i].pr.id); if (!r.erro) { p.promessasPub[p.promessasPub.length - 1].origem = origem; return cands[i].pr; } }
+    return null;
+  }
   // chamado quando o jogador vota ou propõe: apoia = true se a política vai entrar em vigor por causa dele
   function checaPromessas(G, polId, apoia, como) {
     var p = G.jogador; iniciaJogador(p);
@@ -233,6 +243,6 @@ PG.sis = (function () {
     return x > 0.7 ? 'alta' : x > 0.4 ? 'média' : 'baixa';
   }
 
-  return { PROMESSAS: PROMESSAS, iniciaJogador: iniciaJogador, capital: capital, prometer: prometer, checaPromessas: checaPromessas, checaCorrupcao: checaCorrupcao,
+  return { PROMESSAS: PROMESSAS, iniciaJogador: iniciaJogador, capital: capital, prometer: prometer, prometerAuto: prometerAuto, checaPromessas: checaPromessas, checaCorrupcao: checaCorrupcao,
     iniciaPais: iniciaPais, pesoGrupo: pesoGrupo, humorPonderado: humorPonderado, choque: choque, infoMercado: infoMercado, mes: mes, completaNpc: completaNpc, estima: estima };
 })();

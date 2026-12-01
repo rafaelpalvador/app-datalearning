@@ -414,7 +414,7 @@ PG.corrida = (function () {
     if (ult && ult.t === G.t && (r.modo !== 'maj' || G.jogador.fama > 25)) {
       var top = cs.map(function (x, k) { return { x: x, v: ult.v[k] }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 4);
       var quem = function (o) { return (r.modo === 'leg' ? o.x.sigla : o.x.nome) + ' ' + o.v + '%'; };
-      var tn = 'Pesquisa ' + ult.inst + ' para a eleição' + (r.modo === 'leg' ? 's ' + nomeEl(r.key) : ' de ' + r.titulo + (r.local && r.modo === 'maj' ? ' em ' + r.local : '')) + (r.turno === 2 ? ' (2º turno)' : '') + ': ' + top.map(quem).join(', ') + '. Margem de erro de ' + U.fmt(ult.mg, 1) + ' ponto(s).';
+      var tn = 'Pesquisa ' + ult.inst + ' para ' + (r.modo === 'leg' ? 'as ' + nomeEl(r.key) : 'a eleição de ' + r.titulo + (r.local && r.modo === 'maj' ? ' em ' + r.local : '')) + (r.turno === 2 ? ' (2º turno)' : '') + ': ' + top.map(quem).join(', ') + '. Margem de erro de ' + U.fmt(ult.mg, 1) + ' ponto(s).';
       PG.mundo.noticia(G, c.id, tn, r.jog && r.modo === 'maj' ? 'jogador' : 'eleicao', { peso: r.jog ? 0 : undefined });
     }
   }
@@ -713,8 +713,8 @@ PG.corrida = (function () {
       texto: 'Hoje à noite é o debate na {emissora}. {rival} vai estar no púlpito ao lado. Seus assessores dividem-se: uns querem sangue, outros querem números e serenidade.',
       opcoes: [
         O('Partir para o ataque contra {rival}', [R(4, { fama: 0.6, rep: 0.4 }, 'Você encurrala {rival} numa pergunta e o corte viraliza.', { campanha: 12, fama: 4, rivalRel: -15, noticia: { txt: '{nome} encurrala {rival} no debate da {emissora}.', valencia: 1 } }), R(3, {}, 'O ataque soa agressivo demais; os indecisos não gostam.', { campanha: -5, rep: -2, rivalRel: -10 }), R(2, { rep: 0.8 }, '{rival} rebate com uma resposta pronta e você fica sem chão.', { campanha: -8, fama: 2, noticia: { txt: '{rival} leva a melhor sobre {nome} no debate da {emissora}.', valencia: -1 } })]),
-        O('Apresentar propostas e números', [R(5, { prest: 0.8 }, 'Você parece preparado(a). Não vira meme, mas convence quem estava em dúvida.', { campanha: 7, prest: 2 }), R(3, {}, 'Correto, mas morno. Ninguém fala do debate no dia seguinte.', { campanha: 2 }), R(1, {}, 'Você erra um dado ao vivo e a checagem dos jornais desmente.', { campanha: -4, rep: -2 })]),
-        O('Mirar nos indecisos com uma história pessoal', [R(4, { pop: 0.7 }, 'A fala emociona e o trecho é o mais compartilhado da noite.', { campanha: 9, pop: 3 }), R(3, {}, 'Soa ensaiado. Os comentaristas chamam de "momento marqueteiro".', { campanha: 1, rep: -1 })]),
+        O('Apresentar propostas e números', [R(5, { prest: 0.8 }, 'Você parece preparado(a). Não vira meme, mas convence quem estava em dúvida. Uma das suas propostas vira compromisso público.', { campanha: 7, prest: 2, promessa: 'auto' }), R(3, {}, 'Correto, mas morno. Ninguém fala do debate no dia seguinte.', { campanha: 2 }), R(1, {}, 'Você erra um dado ao vivo e a checagem dos jornais desmente.', { campanha: -4, rep: -2 })]),
+        O('Mirar nos indecisos com uma história pessoal', [R(4, { pop: 0.7 }, 'A fala emociona, o trecho é o mais compartilhado da noite e termina com uma promessa.', { campanha: 9, pop: 3, promessa: 'auto' }), R(3, {}, 'Soa ensaiado. Os comentaristas chamam de "momento marqueteiro".', { campanha: 1, rep: -1 })]),
         O('Faltar ao debate', [R(5, {}, 'A cadeira vazia vira assunto a noite toda.', { campanha: -7, rep: -2, noticia: { txt: '{nome} falta ao debate na {emissora}; adversários exploram a ausência.', valencia: -1 } }), R(2, {}, 'Liderando, você evita riscos e quase ninguém liga.', { campanha: -1 })])
       ] },
     { id: 'vice_escolha', tema: 'campanha', papeis: ['candidato'], peso: 0, titulo: 'Quem será seu vice?',

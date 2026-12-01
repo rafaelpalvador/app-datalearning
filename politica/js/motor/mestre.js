@@ -28,7 +28,7 @@ PG.mestre = (function () {
   var REGRAS = 'REGRAS: (1) Realismo político do país, com nomes de instituições, cargos e práticas reais. (2) O jogador só pode fazer o que o cargo dele permite; se tentar algo fora da competência, o resultado é o que aconteceria de verdade (recusa, desgaste, ação judicial). ' +
     '(3) A partir de 2025 é história alternativa: políticos marcados como PESSOA REAL podem errar, cometer gafes, dar declarações explosivas, trair acordos, mudar de posição por oportunismo, brigar com a imprensa e o Judiciário e gerir mal, como qualquer político. Mas nunca cometem, aceitam ou propõem crimes (propina, caixa dois, dossiê ilegal) nem são condenados criminalmente: crimes só envolvem personagens fictícios (invente nomes quando precisar). ' +
     '(4) Consequências proporcionais e às vezes inesperadas; nada de final feliz garantido. (5) Seja específico e variado: cite pessoas, lugares, valores, datas.' +
-    '\nFORMATO DE EFEITO ("ef"): {"pop":−6..6,"fama":−8..8,"prest":−5..5,"rep":−8..8,"partido":−10..10,"fundos":−200..200,"grupos":{"id_grupo":−10..10},"npc":{"id_npc":−20..20},"projeto":{"id":"id do projeto","partido":"id do partido ou null","delta":−1..1},"aprovGov":−4..4,"mercado":−8..8,"risco":0..0.2,"pa":−2..0,"noticia":{"txt":"manchete em 1 frase ou null","valencia":−2..2}}. Inclua só as chaves que mudam.';
+    '\nFORMATO DE EFEITO ("ef"): {"pop":−6..6,"fama":−8..8,"prest":−5..5,"rep":−8..8,"partido":−10..10,"fundos":−200..200,"grupos":{"id_grupo":−10..10},"npc":{"id_npc":−20..20},"projeto":{"id":"id do projeto","partido":"id do partido ou null","delta":−1..1},"aprovGov":−4..4,"mercado":−8..8,"risco":0..0.2,"pa":−2..0,"noticia":{"txt":"manchete em 1 frase ou null","valencia":−2..2},"promessas":["ids de promessas públicas que o jogador fez com as próprias palavras: sem_impostos, aposentadoria, social, fiscal, privatizar, nao_privatizar, seguranca, menos_armas, ambiente, fronteiras, corrupcao, familia, direitos, trabalhador, reformas"],"tom":"institucional|combativo|incendiário"}. Inclua só as chaves que mudam. O motor do jogo aplica limites rígidos a todos os números.';
 
   // ---------- aplicar efeitos com limites ----------
   function aplicar(G, ef, origem) {
@@ -62,6 +62,9 @@ PG.mestre = (function () {
         partes.push('"' + PG.leg.nomeProjeto(b) + '" ' + (dd > 0 ? 'ganha' : 'perde') + ' apoio');
       }
     }
+    if (Array.isArray(ef.promessas)) ef.promessas.slice(0, 2).forEach(function (id) { if (U.byId(PG.sis.PROMESSAS, id)) { var rp = PG.sis.prometer(G, id); if (!rp.erro) partes.push('promessa registrada: "' + U.byId(PG.sis.PROMESSAS, id).txt + '"'); } });
+    if (ef.promessa === 'auto') { var pa = PG.sis.prometerAuto(G, origem); if (pa) partes.push('você prometeu: "' + pa.txt + '"'); }
+    if (ef.tom === 'incendiário') { K().aplicaEf(G, p, { fama: 2, rep: -1 }, true); p.estresse = Math.min(100, (p.estresse || 0) + 3); }
     if (ef.campanha && p.candidatura) { var dc = Math.round(n(ef.campanha, 15)); p.campanha = U.clamp((p.campanha || 0) + dc, 0, 100); partes.push('campanha ' + U.sinal(dc, 0)); }
     if (ef.vice && PG.corrida) { var tv = PG.corrida.defineVice(G, ef.vice); if (tv) partes.push(tv); }
     if (ef.apoio2t && PG.corrida) { var ta = PG.corrida.apoioJogador(G, ef.apoio2t); if (ta) partes.push(ta); }

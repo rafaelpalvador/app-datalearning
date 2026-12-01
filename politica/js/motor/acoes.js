@@ -125,7 +125,9 @@ PG.acoes = (function () {
         if (p.fundos < x.custo) return { erro: 'Fundos insuficientes (precisa de ' + x.custo + ' mil).' };
         p.fundos -= x.custo; p.fundosCampanha = (p.fundosCampanha || 0) + x.custo; p.campanha = U.clamp(p.campanha + x.c, 0, 100);
         K().aplicaEf(G, p, { fama: x.fama, grupos: x.gr || {} }, true);
-        return 'Campanha: força ' + Math.round(p.campanha) + '/100. ' + (tipo === 'debate' ? (x.c > 6 ? 'Você foi bem no debate.' : 'O debate não foi bom.') : '');
+        var prom = (tipo === 'comicio' || tipo === 'tv') && U.chance(0.4) && !(p.prometeuEm === G.t) ? PG.sis.prometerAuto(G, 'campanha') : null;
+        if (prom) p.prometeuEm = G.t;
+        return 'Campanha: força ' + Math.round(p.campanha) + '/100. ' + (tipo === 'debate' ? (x.c > 6 ? 'Você foi bem no debate.' : 'O debate não foi bom.') : '') + (prom ? ' No palanque, você prometeu: "' + prom.txt + '". Isso fica registrado.' : '');
       } },
     { id: 'pleitear', grupo: 'Carreira', nome: 'Pleitear nomeação', pa: 1, arg: 'nomeacao', desc: 'Ministérios dependem de o seu partido estar no governo. Presidências de casa são eleitas pelos pares.',
       quem: function (G, p) { return !p.funcao && !p.aposentado; },
