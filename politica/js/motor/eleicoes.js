@@ -34,6 +34,7 @@ PG.eleicoes = (function () {
     var lider = c.gov.chefePartido === p.id;
     var sw = (c.aprov - 42) / 100 * (lider ? 1.3 : gov ? 0.7 : -0.35);
     sw += (G.tend[p.ideo] || 0);
+    if (c.blocos) { var mobAj = 0, wt = 0; PG.GRUPOS.forEach(function (g) { var b = c.blocos[g.id]; if (!b) return; var w = g.peso, al = PG.leg.alinhamento({ e: g.pos.e, s: g.pos.s }, p.pos); mobAj += w * al * (b.mob - 40) / 100; wt += w; }); sw += U.clamp(mobAj / (wt || 1) * 0.6, -0.15, 0.15); }
     if (j && j.pais === c.id && j.partido === p.id) sw += U.clamp((j.fama / 100) * ((j.pop - 45) / 100) * (j.lider ? 1.2 : 0.4), -0.2, 0.22);
     return base * Math.exp(sw);
   }

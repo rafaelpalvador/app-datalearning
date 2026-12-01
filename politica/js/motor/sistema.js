@@ -84,9 +84,35 @@ PG.sis = (function () {
   }
 
   // ===================== termômetro social =====================
+  var IDOSOS = { br: 11, pt: 24, us: 18, fr: 22, de: 23, es: 21, it: 24, uk: 19, ar: 12, mx: 9 };
+  function pesoGrupo(paisId, g) {
+    var m = (PG.PESOS_GRUPOS[paisId] || {})[g.id] || 1, c = PG.G && PG.G.paises[paisId];
+    if (g.id === 'apos' && c && c.demog) m *= 1 + (c.demog.idosos - c.demog.ini) / 20; // envelhecimento aumenta o peso dos aposentados
+    return g.peso * m;
+  }
   function iniciaPais(c) {
-    if (!c.blocos) { c.blocos = {}; PG.GRUPOS.forEach(function (g) { c.blocos[g.id] = { mob: 25 + U.rint(0, 15), rad: 10 + U.rint(0, 15) }; }); }
+    if (!c.blocos) c.blocos = {};
+    PG.GRUPOS.forEach(function (g) { if (!c.blocos[g.id]) c.blocos[g.id] = { mob: 25 + U.rint(0, 15), rad: 10 + U.rint(0, 15) }; if (c.humor && c.humor[g.id] == null) c.humor[g.id] = 50; });
+    if (!c.demog && IDOSOS[c.id] != null) c.demog = { idosos: IDOSOS[c.id], ini: IDOSOS[c.id] };
     if (!c.mkt) iniciaMercado(c);
+  }
+  function humorPonderado(c) { var s = 0, w = 0; PG.GRUPOS.forEach(function (g) { var x = pesoGrupo(c.id, g); s += x * (c.humor[g.id] != null ? c.humor[g.id] : 50); w += x; }); return s / w; }
+  // longo prazo: envelhecimento pressiona a previdência; eventos climáticos extremos ficam mais frequentes
+  function longoPrazo(G, c) {
+    if (U.mes(G.t) !== 6 || !c.demog) return;
+    var ritmo = { br: 0.42, mx: 0.38, ar: 0.3 }[c.id] || 0.28;
+    c.demog.idosos += ritmo;
+    c.extra = c.extra || {};
+    c.extra.def = (c.extra.def || 0) + (c.leis.previdencia ? 0.015 : 0.05);
+    var pClima = 0.08 + Math.max(0, U.ano(G.t) - 2027) * 0.004;
+    if (U.chance(pClima)) {
+      var ev = U.pick([['Seca histórica', 'quebra de safra e alta no preço dos alimentos'], ['Onda de calor extrema', 'apagões, mortes de idosos e perdas no campo'], ['Chuvas torrenciais', 'cidades alagadas e estradas destruídas']]);
+      c.extra.pib = (c.extra.pib || 0) - 0.3; c.extra.inf = (c.extra.inf || 0) + 0.4;
+      c.humor.agro = U.clamp((c.humor.agro || 50) - 6, 0, 100);
+      PG.mundo.noticia(G, c.id, ev[0] + ' atinge ' + c.def.nome + ': ' + ev[1] + '. Cientistas ligam o evento ao aquecimento global.', 'crise', { peso: 1 });
+      var p = G.jogador;
+      if (p && p.pais === c.id && PG.carreira.ehChefeGoverno(p, c) && PG.crise) PG.crise.decisaoClima(G, c, ev[0]);
+    }
   }
   function blocosMes(G, c) {
     iniciaPais(c);
@@ -161,7 +187,13 @@ PG.sis = (function () {
     var c = G.paises[p.pais];
     // euro: uma cotação para todos os países da moeda, puxada pelo BCE e pelo humor global
     G.global.eur = (G.global.eur || 0.92) * (1 + U.gauss() * 0.014 + (G.global.tensao - 50) / 6000) + (0.92 - (G.global.eur || 0.92)) * 0.04;
-    for (var k in G.paises) { blocosMes(G, G.paises[k]); mercadoMes(G, G.paises[k]); }
+    for (var k in G.paises) {
+      var cc = G.paises[k]; blocosMes(G, cc); mercadoMes(G, cc); longoPrazo(G, cc);
+      // a aprovação do governo segue o humor dos grupos, com o peso de cada um no país
+      cc.aprovExtra = (cc.aprovExtra || 0) + (humorPonderado(cc) - cc.aprov) * 0.04;
+      // câmbio contamina a inflação de 2 a 6 meses depois (onde a moeda é própria)
+      if (cc.mkt && !cc.euro && cc.mkt.hist.fx.length > 6) { var dep = cc.mkt.hist.fx[cc.mkt.hist.fx.length - 1] / cc.mkt.hist.fx[cc.mkt.hist.fx.length - 7] - 1; if (infoMercado(cc) && infoMercado(cc).dxy) dep = -dep * 0.3; var novo = U.clamp(dep * 100 * 0.1, -1.2, 4); cc.infFx = novo; }
+    }
     // capital político: renda mensal e desgaste
     var chefe = K().ehChefeGoverno(p, c);
     var renda = PG.meta.dif(G).capital * (p.estresse > 75 ? 0.8 : 1) * (1.5 + p.prest / 45) + (p.lider ? 1 : 0) + (chefe ? (c.aprov - 40) / 12 : 0) + (p.cred - 60) / 40;
@@ -202,5 +234,5 @@ PG.sis = (function () {
   }
 
   return { PROMESSAS: PROMESSAS, iniciaJogador: iniciaJogador, capital: capital, prometer: prometer, checaPromessas: checaPromessas, checaCorrupcao: checaCorrupcao,
-    iniciaPais: iniciaPais, choque: choque, infoMercado: infoMercado, mes: mes, completaNpc: completaNpc, estima: estima };
+    iniciaPais: iniciaPais, pesoGrupo: pesoGrupo, humorPonderado: humorPonderado, choque: choque, infoMercado: infoMercado, mes: mes, completaNpc: completaNpc, estima: estima };
 })();

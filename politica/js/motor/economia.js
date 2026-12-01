@@ -7,6 +7,13 @@ PG.eco = (function () {
   var POLUE = {}; PG.POLITICAS_UE.forEach(function (p) { POLUE[p.id] = p; });
 
   function fase(desde, t) { return U.clamp((t - desde) / 12, 0, 1); }
+  // quanto tempo cada reforma leva para mudar PIB, emprego e desigualdade (o custo fiscal é imediato)
+  var DEFASAGEM = { educacao: 84, saude_universal: 36, infra: 24, saneamento: 48, renovaveis: 36, nuclear: 96, reforma_trabalhista: 18, previdencia: 18, iva: 24, reforma_adm: 30, abertura: 18, bc_autonomo: 12, desmatamento: 24, habitacao: 18, transferencia: 6, renda_basica: 6, salario_minimo: 4 };
+  function faseLenta(desde, t, lag) { if (!lag || lag <= 12) return fase(desde, t); return U.clamp((t - desde - lag * 0.5) / (lag * 0.5 + 6), 0, 1); }
+  function somaDefasada(alvo, ef, desde, t, peso, id) {
+    var lag = DEFASAGEM[id] || 12;
+    for (var k in ef) { var f = (k === 'def' || k === 'inf') ? fase(desde, t) : faseLenta(desde, t, lag); alvo[k] = (alvo[k] || 0) + ef[k] * f * peso; }
+  }
 
   // Soma dos efeitos estruturais das leis em vigor, menos as que já existiam no início (já embutidas nos dados).
   function estrutural(G, c) {
@@ -14,7 +21,7 @@ PG.eco = (function () {
     function soma(ef, k) { for (var x in e) if (ef[x]) e[x] += ef[x] * k; }
     for (var id in c.leis) {
       var L = c.leis[id]; if (c.iniciais[id]) continue;
-      if (POL[id] && !L.suspensa) soma(POL[id].ef, fase(L.desde, G.t) * (L.peso == null ? 1 : L.peso) * (L.reg ? 0.4 : 1)); // sem regulamentação, a lei funciona pela metade
+      if (POL[id] && !L.suspensa) somaDefasada(e, POL[id].ef, L.desde, G.t, (L.peso == null ? 1 : L.peso) * (L.reg ? 0.4 : 1), id); // sem regulamentação, a lei funciona pela metade
     }
     for (var j = 0; j < c.iniciaisList.length; j++) {
       var idI = c.iniciaisList[j];
@@ -24,6 +31,7 @@ PG.eco = (function () {
       for (var u in G.ue.leis) { if (G.ue.iniciais[u]) continue; if (POLUE[u]) soma(POLUE[u].ef, fase(G.ue.leis[u].desde, G.t)); }
     }
     if (c.extra) for (var k in c.extra) e[k] = (e[k] || 0) + c.extra[k];
+    if (c.infFx) e.inf += c.infFx; // repasse do câmbio
     if (c.orcPib) e.pib += c.orcPib; if (c.orcInf) e.inf += c.orcInf; if (c.orcGini) e.gini += c.orcGini;
     return e;
   }
@@ -121,7 +129,7 @@ PG.eco = (function () {
       E.cres -= 1.5;
       PG.mundo.noticia(G, c.id, 'Crise da dívida em ' + c.def.nome + ': juros disparam e o governo anuncia ajuste de emergência' + (c.euro ? ' com apoio do Mecanismo Europeu de Estabilidade.' : ' e negocia com o FMI.'), 'crise');
     }
-    if (c.extra) { if (c.extra.def) c.extra.def *= 0.985; if (c.extra.pib) c.extra.pib *= 0.99; }
+    if (c.extra) { if (c.extra.def) c.extra.def *= 0.985; if (c.extra.pib) c.extra.pib *= 0.99; if (c.extra.inf) c.extra.inf *= 0.96; }
 
     E.pib *= 1 + (E.cres + E.inf * 0.3) / 1200;
 
@@ -182,5 +190,5 @@ PG.eco = (function () {
     return revogar ? -r * 0.8 : r;
   }
 
-  return { mes: mes, iniciaEco: iniciaEco, apoioPublico: apoioPublico, reacaoGrupo: reacaoGrupo, estrutural: estrutural, POL: POL, POLUE: POLUE };
+  return { DEFASAGEM: DEFASAGEM, mes: mes, iniciaEco: iniciaEco, apoioPublico: apoioPublico, reacaoGrupo: reacaoGrupo, estrutural: estrutural, POL: POL, POLUE: POLUE };
 })();

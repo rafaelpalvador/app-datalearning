@@ -94,7 +94,8 @@ PG.crise = (function () {
     empr: { nome: 'Locaute: empresários suspendem investimentos e fecham fábricas', pib: 0.2, setor: 'indústria' },
     relig: { nome: 'Grandes marchas de igrejas contra o governo', pib: 0, setor: 'ruas' },
     verdes: { nome: 'Bloqueios de ativistas climáticos', pib: 0.02, setor: 'transporte urbano' },
-    merc: { nome: 'Fuga de capitais e greve de investimentos', pib: 0.15, setor: 'mercado financeiro' }
+    merc: { nome: 'Fuga de capitais e greve de investimentos', pib: 0.15, setor: 'mercado financeiro' },
+    seg: { nome: 'Motim e operação-padrão das polícias', pib: 0.05, setor: 'segurança pública' }
   };
   function greve(G, c, grupo) {
     var gv = GREVES[grupo]; if (!gv) return;
@@ -106,13 +107,28 @@ PG.crise = (function () {
     // quem decide é quem governa (ou o ministro da área)
     var p = G.jogador;
     if (p.pais === c.id && (K().ehChefeGoverno(p, c) || K().temTipo(p, 'ministro'))) decisao(G, { tipo: 'greve', ref: x.id, titulo: gv.nome, texto: 'O movimento atinge ' + gv.setor + ' e já custa ao PIB. Seus assessores pedem uma decisão: cada saída tem um preço.', opcoes: [
-      { txt: 'Negociar uma mesa com os líderes do movimento', k: 'negociar' }, { txt: 'Ceder às principais reivindicações', k: 'ceder' }, { txt: 'Endurecer: cortar o ponto e usar a polícia', k: 'reprimir' }, { txt: 'Esperar o movimento perder força', k: 'esperar' }] });
+      { txt: 'Negociar uma mesa com os líderes do movimento (custo fiscal)', k: 'negociar' }, { txt: 'Ceder às principais reivindicações', k: 'ceder' }, { txt: 'Judicializar: pedir à Justiça que declare a greve abusiva', k: 'judicializar' }, { txt: 'Reprimir: cortar o ponto e usar a polícia', k: 'reprimir' }, { txt: 'Ignorar e esperar o movimento perder força', k: 'esperar' }] });
   }
   function resolverGreve(G, c, x, modo, peloJogador) {
     var g = U.byId(PG.GRUPOS, x.grupo), p = G.jogador, ef = '';
-    if (modo === 'ceder') { x.fim = G.t; c.humor[x.grupo] = U.clamp(c.humor[x.grupo] + 15, 0, 100); c.blocos[x.grupo].rad *= 0.6; c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.15; PG.sis.choque(G, c, -0.6, 'concessões para encerrar a greve'); ef = 'O movimento acaba, mas o acordo custa caro ao orçamento e o mercado reage mal.'; }
-    else if (modo === 'negociar') { if (U.chance(0.55 + (peloJogador ? (p.prest - 50) / 200 : 0))) { x.fim = G.t; c.humor[x.grupo] = U.clamp(c.humor[x.grupo] + 7, 0, 100); c.blocos[x.grupo].rad *= 0.8; ef = 'Acordo fechado depois de rodadas tensas.'; } else { x.intens += 0.3; ef = 'As conversas fracassam e o movimento cresce.'; } }
-    else if (modo === 'reprimir') { x.intens = Math.max(0, x.intens - 0.6); c.humor[x.grupo] = U.clamp(c.humor[x.grupo] - 12, 0, 100); c.blocos[x.grupo].rad = Math.min(100, c.blocos[x.grupo].rad + 18); c.aprovExtra = (c.aprovExtra || 0) + (U.chance(0.5) ? 1 : -3); if (x.intens < 0.5) x.fim = G.t; ef = 'A polícia desbloqueia, mas há imagens de violência e o grupo se radicaliza.'; }
+    var rad = c.blocos[x.grupo] ? c.blocos[x.grupo].rad : 30;
+    if (modo === 'ceder' && rad > 60 && U.chance(0.5)) { x.intens *= 0.5; c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.1; ef = 'A ala moderada aceita, mas os radicais rejeitam o acordo e continuam parados.'; }
+    else if (modo === 'judicializar') {
+      var ct = c.corte, lean = ct ? ct.juizes.reduce(function (s, z) { return s + z.lean; }, 0) / Math.max(1, ct.juizes.length) : 0;
+      var g0 = U.byId(PG.GRUPOS, x.grupo), contra = lean * ((g0.pos.e || 0) / 50) < 0 ? 0.65 : 0.4;
+      if (U.chance(contra)) { x.fim = G.t; c.humor[x.grupo] = U.clamp(c.humor[x.grupo] - 8, 0, 100); c.blocos[x.grupo].rad = Math.min(100, rad + 10); ef = 'O tribunal declara a greve abusiva e manda voltar ao trabalho sob multa. O movimento recua, ressentido.'; }
+      else { x.intens += 0.2; ef = 'O tribunal nega o pedido e o governo sai menor da disputa.'; c.aprovExtra = (c.aprovExtra || 0) - 1.5; }
+    }
+    else if (modo === 'ceder') { x.fim = G.t; c.humor[x.grupo] = U.clamp(c.humor[x.grupo] + 15, 0, 100); c.blocos[x.grupo].rad *= 0.6; c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.15; PG.sis.choque(G, c, -0.6, 'concessões para encerrar a greve'); ef = 'O movimento acaba, mas o acordo custa caro ao orçamento e o mercado reage mal.'; }
+    else if (modo === 'negociar') { c.extra = c.extra || {}; c.extra.def = (c.extra.def || 0) + 0.05; if (U.chance(0.6 + (peloJogador ? (p.prest - 50) / 200 : 0) - rad / 150)) { x.fim = G.t; c.humor[x.grupo] = U.clamp(c.humor[x.grupo] + 7, 0, 100); c.blocos[x.grupo].rad *= 0.8; ef = 'Acordo fechado depois de rodadas tensas.'; } else { x.intens += 0.3; ef = 'As conversas fracassam e o movimento cresce.'; } }
+    else if (modo === 'reprimir') {
+      x.intens = Math.max(0, x.intens - 0.7); c.humor[x.grupo] = U.clamp(c.humor[x.grupo] - 12, 0, 100); c.blocos[x.grupo].rad = Math.min(100, c.blocos[x.grupo].rad + 22); if (x.intens < 0.5) x.fim = G.t;
+      if (U.chance(0.3)) {
+        c.aprovExtra = (c.aprovExtra || 0) - 4; PG.sis.choque(G, c, -0.6, 'violência na repressão a protestos');
+        PG.mundo.todos(G).forEach(function (o) { if (o !== c && (o.def.ue || o.id === 'us')) o.rel[c.id] = U.clamp((o.rel[c.id] || 0) - 5, -100, 100); });
+        ef = 'A ação termina com feridos e mortos. A ONU e governos europeus cobram investigação; o grupo se radicaliza.';
+      } else { c.aprovExtra = (c.aprovExtra || 0) + 1; ef = 'A polícia desbloqueia rapidamente. Parte do país aprova; o grupo se radicaliza.'; }
+    }
     else { x.intens += 0.15; ef = 'O governo espera; a paralisação continua.'; }
     if (x.fim) x.resultado = modo;
     noticia(G, c, (peloJogador ? p.nome : 'O governo') + (modo === 'ceder' ? ' cede' : modo === 'negociar' ? ' negocia' : modo === 'reprimir' ? ' endurece' : ' aguarda') + ' diante da ' + x.nome.toLowerCase() + '. ' + ef, peloJogador ? 'jogador' : 'governo');
@@ -126,7 +142,7 @@ PG.crise = (function () {
       c.extra = c.extra || {}; c.extra.pib = (c.extra.pib || 0) - gv.pib * x.intens * 0.35;
       c.aprovExtra = (c.aprovExtra || 0) - 0.6 * x.intens;
       var p = G.jogador, decide = p.pais === c.id && (K().ehChefeGoverno(p, c) || K().temTipo(p, 'ministro'));
-      if (!decide && G.t - x.desde >= U.rint(1, 3)) resolverGreve(G, c, x, U.pick(['negociar', 'negociar', 'ceder', 'reprimir']), false);
+      if (!decide && G.t - x.desde >= U.rint(1, 3)) resolverGreve(G, c, x, U.pick(['negociar', 'negociar', 'ceder', 'judicializar', 'reprimir', 'esperar']), false);
       else if (G.t - x.desde > 4) { x.fim = G.t; x.resultado = 'esvaziou'; noticia(G, c, x.nome + ' perde força e termina sem acordo.', 'governo', { semImprensa: true }); }
     });
     c.greves = (c.greves || []).filter(function (x) { return !x.fim || G.t - x.fim < 12; });
@@ -221,6 +237,12 @@ PG.crise = (function () {
     var p = G.jogador, c = G.paises[p.pais], msg = '';
     if (d.tipo === 'greve') { var x = (c.greves || []).filter(function (y) { return y.id === d.ref; })[0]; if (!x || x.fim) msg = 'A greve já terminou.'; else msg = resolverGreve(G, c, x, k, true); }
     else if (d.tipo === 'crise') { var a = (c.crises || []).filter(function (y) { return y.id === d.ref; })[0]; if (a) { aplicaEtapa(G, c, a, +k, true); msg = 'Decisão tomada. O impacto aparece nos próximos meses.'; } }
+    else if (d.tipo === 'clima') {
+      c.extra = c.extra || {};
+      if (k === 'auxilio') { c.extra.def = (c.extra.def || 0) + 0.25; c.humor.agro = U.clamp((c.humor.agro || 50) + 6, 0, 100); c.humor.pobres = U.clamp((c.humor.pobres || 50) + 3, 0, 100); c.aprovExtra = (c.aprovExtra || 0) + 2; msg = 'O auxílio chega rápido; o custo vai para a conta do déficit.'; }
+      else if (k === 'adaptacao') { c.extra.def = (c.extra.def || 0) + 0.12; c.extra.pib = (c.extra.pib || 0) + 0.1; c.humor.verdes = U.clamp((c.humor.verdes || 50) + 5, 0, 100); msg = 'O plano demora a aparecer, mas reduz o estrago das próximas secas e enchentes.'; }
+      else { c.aprovExtra = (c.aprovExtra || 0) - 3; msg = 'Prefeitos e governadores reclamam de abandono.'; }
+    }
     else if (d.tipo === 'posicao') {
       var ef = k === 'apoiar' ? (c.gov.coal.indexOf(p.partido) >= 0 ? { partido: 3, pop: 1 } : { partido: -4, rep: 1 }) : k === 'criticar' ? (c.aprov < 45 ? { pop: 2, fama: 3 } : { pop: -1, fama: 3 }) : { prest: 2, fama: 1 };
       msg = K().aplicaEf(G, p, ef);
@@ -325,10 +347,14 @@ PG.crise = (function () {
     return { msg: 'Você arranca mais verba para ' + (PG.AREAS[area] || area) + '. A pasta entrega, o mercado torce o nariz.' };
   }
 
+  function decisaoClima(G, c, nome) {
+    decisao(G, { tipo: 'clima', ref: nome, titulo: nome, texto: 'O evento climático atinge produtores e cidades. Como o governo responde?', opcoes: [
+      { txt: 'Auxílio emergencial e crédito para os atingidos', k: 'auxilio' }, { txt: 'Seguro rural e plano de adaptação climática', k: 'adaptacao' }, { txt: 'Deixar estados e municípios cuidarem', k: 'nada' }] });
+  }
   function mes(G) {
     for (var k in G.paises) { var c = G.paises[k]; cpiMes(G, c); grevesMes(G, c); crisesMes(G, c); regMes(G, c); }
   }
 
-  return { TEMAS_CPI: TEMAS_CPI, mes: mes, greve: greve, decidir: decidir, cpiAbrir: cpiAbrir, cpiConvocar: cpiConvocar, cpiBlindar: cpiBlindar,
+  return { TEMAS_CPI: TEMAS_CPI, mes: mes, greve: greve, decisaoClima: decisaoClima, decidir: decidir, cpiAbrir: cpiAbrir, cpiConvocar: cpiConvocar, cpiBlindar: cpiBlindar,
     levantarFicha: levantarFicha, chantagear: chantagear, vazar: vazar, balao: balao, aoPromulgar: aoPromulgar, regulamentar: regulamentar, verba: verba };
 })();

@@ -6,18 +6,28 @@
    pec: países onde exige emenda constitucional · iniciativa 'executivo' = só o governo propõe
    decreto: pode ser feito por ato do Executivo (medida provisória, ordem executiva) */
 PG.GRUPOS = [
-  { id: 'trab', nome: 'Trabalhadores formais', peso: 0.20, infl: 0.8, pos: { e: -30, s: 15 }, voz: 'centrais sindicais' },
-  { id: 'pobres', nome: 'Mais pobres', peso: 0.18, infl: 0.3, pos: { e: -50, s: 30 }, voz: 'movimentos sociais' },
-  { id: 'media', nome: 'Classe média', peso: 0.20, infl: 1, pos: { e: 15, s: 10 }, voz: 'associações de contribuintes' },
-  { id: 'empr', nome: 'Empresários e indústria', peso: 0.04, infl: 2.5, pos: { e: 55, s: 15 }, voz: 'confederações da indústria' },
+  { id: 'trab', nome: 'Trabalhadores formais', peso: 0.18, infl: 0.8, pos: { e: -30, s: 15 }, voz: 'centrais sindicais' },
+  { id: 'pobres', nome: 'Informais e periferias', peso: 0.18, infl: 0.3, pos: { e: -50, s: 30 }, voz: 'movimentos sociais' },
+  { id: 'media', nome: 'Classe média urbana', peso: 0.19, infl: 1, pos: { e: 15, s: 10 }, voz: 'associações de contribuintes' },
+  { id: 'empr', nome: 'Indústria e comércio', peso: 0.04, infl: 2.5, pos: { e: 55, s: 15 }, voz: 'confederações da indústria' },
   { id: 'agro', nome: 'Agronegócio e produtores rurais', peso: 0.06, infl: 2, pos: { e: 50, s: 50 }, voz: 'bancada ruralista' },
   { id: 'apos', nome: 'Aposentados', peso: 0.12, infl: 0.8, pos: { e: -15, s: 35 }, voz: 'associações de aposentados' },
-  { id: 'serv', nome: 'Servidores públicos', peso: 0.06, infl: 1.2, pos: { e: -40, s: 0 }, voz: 'sindicatos do funcionalismo' },
-  { id: 'jovens', nome: 'Jovens', peso: 0.08, infl: 0.6, pos: { e: -10, s: -50 }, voz: 'movimento estudantil' },
-  { id: 'relig', nome: 'Religiosos tradicionais', peso: 0.10, infl: 1.2, pos: { e: 10, s: 75 }, voz: 'lideranças religiosas' },
-  { id: 'verdes', nome: 'Ambientalistas', peso: 0.03, infl: 1, pos: { e: -20, s: -55 }, voz: 'ONGs ambientais' },
-  { id: 'merc', nome: 'Mercado financeiro', peso: 0.01, infl: 4, pos: { e: 75, s: 0 }, voz: 'bancos e investidores' }
+  { id: 'serv', nome: 'Funcionalismo público', peso: 0.06, infl: 1.2, pos: { e: -40, s: 0 }, voz: 'sindicatos do funcionalismo' },
+  { id: 'jovens', nome: 'Jovens e estudantes', peso: 0.08, infl: 0.6, pos: { e: -10, s: -50 }, voz: 'movimento estudantil' },
+  { id: 'relig', nome: 'Religiosos conservadores', peso: 0.10, infl: 1.2, pos: { e: 10, s: 75 }, voz: 'lideranças religiosas' },
+  { id: 'verdes', nome: 'Progressistas urbanos e ambientalistas', peso: 0.05, infl: 1, pos: { e: -20, s: -55 }, voz: 'ONGs ambientais' },
+  { id: 'merc', nome: 'Mercado financeiro', peso: 0.01, infl: 4, pos: { e: 75, s: 0 }, voz: 'bancos e investidores' },
+  { id: 'seg', nome: 'Forças de segurança', peso: 0.03, infl: 1.5, pos: { e: 20, s: 55 }, voz: 'associações de policiais e militares' }
 ];
+// pesos de cada grupo por país (multiplicam o peso base): o que decide eleição no Brasil não é o que decide na Alemanha
+PG.PESOS_GRUPOS = {
+  br: { pobres: 1.5, agro: 1.4, relig: 1.35, seg: 1.25, apos: 0.85 }, us: { relig: 1.4, media: 1.25, seg: 1.2, pobres: 0.8, agro: 1.1 },
+  de: { apos: 1.4, trab: 1.2, verdes: 1.5, relig: 0.7 }, fr: { serv: 1.4, trab: 1.2, apos: 1.2, agro: 1.2, relig: 0.6 },
+  pt: { apos: 1.4, serv: 1.3, pobres: 1.1, relig: 0.9 }, es: { jovens: 1.2, apos: 1.2, verdes: 1.15, relig: 0.8 },
+  it: { apos: 1.5, relig: 1.15, pobres: 1.1 }, uk: { apos: 1.25, media: 1.2, serv: 1.15, relig: 0.6 },
+  ar: { pobres: 1.6, serv: 1.2, agro: 1.35, apos: 1.1 }, mx: { pobres: 1.6, seg: 1.3, relig: 1.2, media: 0.9 }
+};
+
 
 PG.AREAS = {
   fazenda: 'Economia e Fazenda', social: 'Desenvolvimento Social', trabalho: 'Trabalho', saude: 'Saúde',
@@ -165,3 +175,9 @@ PG.POLITICAS_UE = [
   { id: 'ue_pac', nome: 'Corte de subsídios da Política Agrícola Comum', area: 'agricultura', pos: { e: 45, s: 0, a: 0, g: 30 }, ef: { def: -0.05 }, gr: { agro: -20, merc: 4, verdes: 2 }, exemplo: 'A PAC consome cerca de 1/3 do orçamento da UE' },
   { id: 'ue_digital', nome: 'Imposto digital sobre big techs', area: 'fiscal', pos: { e: -30, s: 0, a: 10, g: 40 }, ef: { def: -0.03 }, gr: { media: 4, empr: -2 }, exemplo: 'Taxas digitais nacionais (França, 2019); Pilar 2 da OCDE (imposto mínimo global de 15%)' }
 ];
+
+// reação das forças de segurança às políticas
+(function () {
+  var SEG = { penal: 12, armas: 9, cameras: -10, drogas: -10, controle_armas: -5, defesa: 9, reforma_adm: -6, previdencia: -7, imigracao_restr: 5, regularizacao: -4, salario_minimo: 2 };
+  PG.POLITICAS.forEach(function (p) { if (SEG[p.id] != null) { p.gr = p.gr || {}; p.gr.seg = SEG[p.id]; } });
+})();

@@ -309,7 +309,7 @@ PG.carreira = (function () {
     var x = indiceEleitoral(G, p, c, d);
     return U.clamp(U.sigmoid((x.s - x.dif) / 7), 0.02, 0.98);
   }
-  function baseGrupos(p) { return U.sum(PG.GRUPOS, function (g) { return g.peso * (p.grupos[g.id] || 0); }) / U.sum(PG.GRUPOS, function (g) { return g.peso; }); }
+  function baseGrupos(p) { var w = function (g) { return PG.sis ? PG.sis.pesoGrupo(p.pais, g) : g.peso; }; return U.sum(PG.GRUPOS, function (g) { return w(g) * (p.grupos[g.id] || 0); }) / U.sum(PG.GRUPOS, w); }
 
   function chanceExecutivo(G, p, c, d) {
     var x = indiceEleitoral(G, p, c, d);
