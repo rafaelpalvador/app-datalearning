@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -17,6 +18,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 
@@ -38,6 +40,9 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
     /** app em primeiro plano (para pausar nos apps escolhidos) */
     private var foregroundPkg: String? = null
     private var imePkgs: Set<String> = emptySet()
+    /** topo do teclado na tela (px), ou null se o teclado está fechado */
+    private var keyboardTop: Int? = null
+    private val bounds = Rect()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -53,7 +58,30 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!connected || event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (!connected || event == null) return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> checkKeyboard()
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                onAppChanged(event)
+                checkKeyboard()
+            }
+        }
+    }
+
+    /** Vê só o TIPO das janelas abertas para saber se o teclado está na tela (não lê conteúdo). */
+    private fun checkKeyboard() {
+        val top = runCatching {
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                .minOfOrNull { w -> w.getBoundsInScreen(bounds); if (bounds.height() > 0) bounds.top else Int.MAX_VALUE }
+                ?.takeIf { it != Int.MAX_VALUE }
+        }.getOrNull()
+        if (top != keyboardTop) {
+            keyboardTop = top
+            if (prefs.config().hideOnKeyboard) scheduleRefresh()
+        }
+    }
+
+    private fun onAppChanged(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         // ignora o próprio app, a barra do sistema e o teclado (não são "o app aberto")
         if (pkg == packageName || pkg == "com.android.systemui" || pkg in imePkgs) return
@@ -118,6 +146,15 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
                 continue
             }
             val lp = layoutParams(side, cfg, h)
+            val kb = keyboardTop
+            if (cfg.hideOnKeyboard && kb != null && lp.y + lp.height > kb) {
+                // o teclado cobre a alça: some até ele fechar
+                if (view != null) {
+                    runCatching { wm.removeView(view) }
+                    handles.remove(side)
+                }
+                continue
+            }
             if (view == null) {
                 val v = EdgeHandleView(this, side, this)
                 v.update(cfg, minOf(w, h))

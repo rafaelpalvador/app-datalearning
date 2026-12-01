@@ -25,6 +25,8 @@ data class Config(
     val haptic: Boolean = true,
     val showToast: Boolean = false,
     val landscape: Boolean = false,
+    /** esconde a alça quando o teclado fica por cima dela */
+    val hideOnKeyboard: Boolean = true,
     /** modo de teste: mostra o gesto mas não executa a ação */
     val dryRun: Boolean = false,
     /** apps em que os gestos ficam pausados */
@@ -54,6 +56,7 @@ class Prefs(context: Context) {
             haptic = sp.getBoolean("haptic", d.haptic),
             showToast = sp.getBoolean("show_toast", d.showToast),
             landscape = sp.getBoolean("landscape", d.landscape),
+            hideOnKeyboard = sp.getBoolean("hide_on_keyboard", d.hideOnKeyboard),
             dryRun = sp.getBoolean("dry_run", d.dryRun),
             excluded = sp.getStringSet("excluded", null)?.toSet() ?: d.excluded,
         )
@@ -75,6 +78,7 @@ class Prefs(context: Context) {
             .putBoolean("haptic", c.haptic)
             .putBoolean("show_toast", c.showToast)
             .putBoolean("landscape", c.landscape)
+            .putBoolean("hide_on_keyboard", c.hideOnKeyboard)
             .putBoolean("dry_run", c.dryRun)
             .putStringSet("excluded", c.excluded)
             .apply()

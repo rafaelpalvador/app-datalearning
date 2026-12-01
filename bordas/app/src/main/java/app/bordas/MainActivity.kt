@@ -322,6 +322,12 @@ fun MainScreen() {
                         SliderRow("Gesto longo a partir de", cfg.longPct, 15..80, "% da tela") { update(cfg.copy(longPct = it)) }
                     }
                     SwitchRow(
+                        "Esconder com o teclado",
+                        cfg.hideOnKeyboard,
+                        { update(cfg.copy(hideOnKeyboard = it)) },
+                        "A alça some enquanto o teclado está por cima dela, para não atrapalhar a digitação",
+                    )
+                    SwitchRow(
                         "Funcionar na horizontal",
                         cfg.landscape,
                         { update(cfg.copy(landscape = it)) },
@@ -446,6 +452,10 @@ fun MainScreen() {
     }
 }
 
+/** Adiciona o Bordas ao Obtainium já filtrando as releases "Bordas …" (o repositório também tem as do Datum). */
+private const val OBTAINIUM_URL =
+    "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.bordas.gestos%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Frafaelpalvador%2Fapp-datalearning%22%2C%22author%22%3A%22rafaelpalvador%22%2C%22name%22%3A%22Bordas%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5EBordas%5C%22%2C%5C%22filterReleaseNotesByRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22dontSortReleasesList%5C%22%3Afalse%2C%5C%22useLatestAssetDateAsReleaseDate%5C%22%3Afalse%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22releaseDateAsVersion%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EBordas%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Bordas%5C%22%2C%5C%22exemptFromBackgroundUpdates%5C%22%3Afalse%2C%5C%22skipUpdateNotifications%5C%22%3Afalse%2C%5C%22about%5C%22%3A%5C%22%5C%22%7D%22%7D"
+
 // ======================= Blocos da tela =======================
 
 @Composable
@@ -529,7 +539,7 @@ private fun SetupCard(serviceOn: Boolean, batteryOk: Boolean) {
                 done = serviceOn,
                 icon = Ic.Accessibility,
                 title = "Ligar o serviço de acessibilidade",
-                text = "É ele que coloca a alça por cima dos apps e executa as ações. Só recebe os toques na alça; não lê a tela.",
+                text = "É ele que coloca a alça por cima dos apps e executa as ações. Só recebe os toques na alça e vê se o teclado está aberto; não lê o conteúdo da tela.",
                 button = "Abrir Acessibilidade",
                 onClick = { ctx.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 extra = {
@@ -684,6 +694,10 @@ private fun HelpCard(onReset: () -> Unit, version: String) {
         )
         Hint("\"Abrir uma tela de um app\" abre telas internas, como o leitor de QR do sistema: busque por scan ou qr.")
         Spacer(Modifier.height(4.dp))
+        val ctx = LocalContext.current
+        FilledTonalButton(onClick = { ctx.open(Intent(Intent.ACTION_VIEW, Uri.parse(OBTAINIUM_URL))) }) {
+            Text("Receber atualizações pelo Obtainium")
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = onReset) {
                 Icon(Ic.Reset, null, Modifier.size(18.dp))
