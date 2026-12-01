@@ -72,6 +72,7 @@ PG.sis = (function () {
     var gr = {}; for (var g in pr.gr) gr[g] = -Math.round(pr.gr[g] * 1.5);
     K().aplicaEf(G, p, { pop: -3, rep: -2, grupos: gr }, true);
     var J = PG.imprensa.jornaisPais(c.id), jornal = U.pick(J.nacional || [{ nome: 'A imprensa' }]).nome;
+    if (PG.meta) PG.meta.marco(G, 'quebrou a promessa pública "' + pr.txt + '" (' + (como || 'votou') + ')');
     K().registro(G, p, 'Estelionato eleitoral: você ' + (como || 'votou') + ' contra a própria promessa "' + pr.txt + '" (credibilidade −15).');
     PG.mundo.noticia(G, c.id, jornal + ' resgata frase de ' + p.nome + ' em ' + U.dataLonga(x.t) + ': "' + pr.frase + '" Agora, ' + p.nome + ' ' + (como || 'votou') + ' no sentido oposto.', 'jogador', { valencia: -1.6, peso: 1 });
     PG.mundo.noticia(G, c.id, 'Adversários acusam ' + p.nome + ' de estelionato eleitoral.', 'jogador', { valencia: -1, semImprensa: true });
@@ -126,6 +127,7 @@ PG.sis = (function () {
   }
   function choque(G, c, x, motivo) {
     iniciaPais(c); if (!c.mkt) return;
+    if (x < 0 && PG.meta) x *= PG.meta.dif(G).mercado;
     c.mkt.choque += x;
     if (motivo) { c.mkt.motivos.unshift({ t: G.t, x: Math.round(x * 10) / 10, txt: motivo }); if (c.mkt.motivos.length > 8) c.mkt.motivos.length = 8; }
   }
@@ -162,7 +164,7 @@ PG.sis = (function () {
     for (var k in G.paises) { blocosMes(G, G.paises[k]); mercadoMes(G, G.paises[k]); }
     // capital político: renda mensal e desgaste
     var chefe = K().ehChefeGoverno(p, c);
-    var renda = 1.5 + p.prest / 45 + (p.lider ? 1 : 0) + (chefe ? (c.aprov - 40) / 12 : 0) + (p.cred - 60) / 40;
+    var renda = PG.meta.dif(G).capital * (1.5 + p.prest / 45) + (p.lider ? 1 : 0) + (chefe ? (c.aprov - 40) / 12 : 0) + (p.cred - 60) / 40;
     p.capital = U.clamp(p.capital + renda - (p.capital > 70 ? (p.capital - 70) * 0.05 : 0), 0, 100);
     // credibilidade volta devagar
     p.cred = U.clamp(p.cred + (p.cred < 60 ? 0.25 : -0.05), 0, 100);

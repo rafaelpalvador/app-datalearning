@@ -83,7 +83,7 @@ PG.ui = (function () {
   // ================= tela inicial =================
   function iniciaForm() {
     var d = PG.PAISES[0];
-    NJ = { nome: '', idade: 32, pais: d.id, partido: d.partidos[1].id, ideo: d.partidos[1].ideo, formacao: 'advogado', inicio: 'vereador', base: d.bases[0] };
+    NJ = { nome: '', idade: 32, pais: d.id, partido: d.partidos[1].id, ideo: d.partidos[1].ideo, formacao: 'advogado', inicio: 'vereador', base: d.bases[0], cenario: 'atual', dificuldade: 'normal' };
   }
   function telaInicio() {
     if (!NJ) iniciaForm();
@@ -115,9 +115,11 @@ PG.ui = (function () {
     h += '<section class="passo"><h3><span class="n">5</span> Ponto de partida</h3><div class="cedula">' + inicios.map(function (o) {
       return '<button data-a="nj" data-k="inicio" data-v="' + o.id + '" aria-pressed="' + (o.id === NJ.inicio) + '"><b class="small">' + esc(o.titulo) + '</b><span class="tiny muted">' + esc(o.txt) + '</span></button>';
     }).join('') + '</div></section>';
+    h += '<section class="passo"><h3><span class="n">6</span> Cenário</h3><div class="cedula">' + PG.meta.CENARIOS.map(function (o) { return '<button data-a="nj" data-k="cenario" data-v="' + o.id + '" aria-pressed="' + (o.id === NJ.cenario) + '"><b class="small">' + esc(o.nome) + '</b><span class="tiny muted">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
+    h += '<section class="passo"><h3><span class="n">7</span> Dificuldade</h3><div class="cedula">' + PG.meta.DIFICULDADES.map(function (o) { return '<button data-a="nj" data-k="dificuldade" data-v="' + o.id + '" aria-pressed="' + (o.id === NJ.dificuldade) + '"><b class="small">' + esc(o.nome) + '</b><span class="tiny muted">' + esc(o.txt) + '</span></button>'; }).join('') + '</div></section>';
     h += '<section class="passo"><h3><span class="n">★</span> Inteligência artificial (opcional)</h3><p class="small muted">Com IA, políticos conversam com você em texto livre, jornais escrevem manchetes próprias e governos criam leis novas. Dá para configurar depois, na aba Ajustes.</p>' +
       (UI.iaInicio ? '<div class="card">' + camposIA() + '</div>' : '<div class="row"><button class="btn" data-a="ia">' + (PG.ia.pronto() ? 'IA ligada: ' + esc(PG.ia.rotulo()) + ' · alterar' : 'Configurar IA agora') + '</button></div>') + '</section>';
-    h += '<section class="passo"><h3><span class="n">6</span> Quem é você</h3><div class="grid g3">' +
+    h += '<section class="passo"><h3><span class="n">8</span> Quem é você</h3><div class="grid g3">' +
       '<label class="f">Nome<input type="text" id="nj-nome" maxlength="40" placeholder="Ex.: Helena Duarte" value="' + esc(NJ.nome) + '"></label>' +
       '<label class="f">Idade <small>mínimo legal varia por cargo</small><input type="number" id="nj-idade" min="18" max="70" value="' + NJ.idade + '"></label>' +
       '<label class="f">Base eleitoral<select id="nj-base">' + d.bases.map(function (b) { return '<option' + (b === NJ.base ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label></div>' +
@@ -305,6 +307,17 @@ PG.ui = (function () {
         '<div class="scroll-x"><table class="t"><tr><th>Bancada</th><th>Sim</th><th>Não</th><th>Ausentes</th></tr>' + (ult.partidos || []).map(function (x) { return '<tr><td><span class="partido-chip"><i style="background:' + x.cor + '"></i>' + esc(x.sigla) + '</span></td><td class="n">' + x.sim + '</td><td class="n">' + x.nao + '</td><td class="n">' + x.abst + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     return h + '</article>';
+  }
+  function modalAnual(G, m) {
+    var r = (G.relatorios || []).filter(function (x) { return x.ano === m.ano; })[0]; if (!r) return '';
+    function d(v, l) { return '<div class="an-n"><span class="eyebrow">' + l + '</span><b class="' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + U.sinal(v, 0) + '</b></div>'; }
+    return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal anual" role="dialog" aria-modal="true" aria-label="Seu ano"><div class="apur-h"><span class="eyebrow">Retrospectiva</span><h3>Seu ' + r.ano + ' em revista</h3><span class="small" style="opacity:.8">' + esc(r.cargo) + '</span></div><div class="modal-b">' +
+      '<div class="an-grid">' + d(r.dpop, 'Popularidade') + d(r.dfama, 'Notoriedade') + d(r.dprest, 'Prestígio') + '<div class="an-n"><span class="eyebrow">Capital</span><b>' + r.capital + '</b></div><div class="an-n"><span class="eyebrow">Credibilidade</span><b>' + r.cred + '</b></div><div class="an-n"><span class="eyebrow">Governo</span><b>' + r.aprov + '%</b></div></div>' +
+      '<div class="small muted">Popularidade mês a mês ' + sparkline(r.serie.pop) + '</div>' +
+      '<p class="small">Economia no fim do ano: crescimento ' + U.fmt(r.eco.cres, 1) + '%, inflação ' + U.fmt(r.eco.inf, 1) + '%, desemprego ' + U.fmt(r.eco.des, 1) + '%.</p>' +
+      (r.leis.length ? '<p class="small"><b>Leis suas aprovadas:</b> ' + r.leis.map(esc).join(' · ') + '</p>' : '') +
+      (r.destaques.length ? '<div class="stack"><span class="eyebrow">Momentos do ano</span>' + r.destaques.map(function (x) { return '<div class="small">• ' + esc(x) + '</div>'; }).join('') + '</div>' : '') +
+      '</div><div class="modal-f"><button class="btn primary" data-a="fechar">Começar ' + (r.ano + 1) + '</button></div></div></div>';
   }
   function equipeHTML(G) {
     var p = G.jogador, e = p.equipe || {};
@@ -600,6 +613,7 @@ PG.ui = (function () {
     if (m.tipo === 'apuracao') return modalApuracao(G, m);
     if (m.tipo === 'mais') return modalMais(G);
     if (m.tipo === 'materia') return modalMateria(G, m);
+    if (m.tipo === 'anual') return modalAnual(G, m);
     if (m.tipo === 'dossie') return '<div class="modal-bg" data-a="fechar-fundo"><div class="modal largo" role="dialog" aria-modal="true" aria-label="Dossiê"><div class="modal-h"><span class="eyebrow">Enciclopédia</span><button class="btn sm ghost" data-a="fechar">Fechar</button></div><div class="modal-b">' + dossieSel(G, m.id) + '</div></div></div>';
     if (m.tipo === 'ficha') return modalBase('Sua ficha', '', '<div class="ficha-modal">' + ficha(G) + '</div>', '<button class="btn" data-a="salvar">Salvar</button><button class="btn" data-a="exportar">Exportar</button><button class="btn ghost" data-a="tema">Tema</button>');
     if (m.tipo === 'neg') return modalNegociar(G, m);
@@ -991,7 +1005,9 @@ PG.ui = (function () {
     h += '<div class="mesa-grid"><div class="mesa-col"><span class="eyebrow">Capas do mês</span>' + (capas.length ? capas.map(function (x) { return '<button class="capa-mini" data-a="lerMateria" data-v="' + x.id + '"><b>' + esc(x.jornal) + '</b><span>' + esc(x.manchete) + '</span></button>'; }).join('') : '<p class="small muted">Nada relevante nos jornais.</p>') +
       (m && inf ? '<div class="mkt-mini"><span>' + esc(inf.indice) + ' <b class="' + (m.var.bolsa >= 0 ? 'up' : 'down') + '">' + U.sinal(m.var.bolsa, 1) + '%</b></span><span>Câmbio <b>' + U.fmt(m.fx, m.fx < 10 ? 2 : 0) + '</b></span><span>Risco <b>' + Math.round(m.risco) + '</b></span><span>Governo <b>' + Math.round(c.aprov) + '%</b></span></div>' : '') + '</div>';
     h += '<div class="mesa-col"><span class="eyebrow">Seus assessores avisam</span>' + (A.length ? '<ul class="alertas">' + A.slice(0, 6).map(function (a) { return '<li class="n' + a.n + '">' + esc(a.txt) + (a.ir ? ' <button class="link" data-a="aba" data-v="' + a.ir + '">ver</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="small muted">Mês calmo. Bom momento para tomar a iniciativa.</p>') + '</div></div>';
-    h += '<p class="tiny muted">O que muda neste cargo: ' + esc(f.mec) + '</p></section>';
+    h += '<p class="tiny muted">O que muda neste cargo: ' + esc(f.mec) + '</p>';
+    var dc = PG.meta.dica(G); if (dc) h += '<div class="dica"><b>Dica do seu chefe de gabinete</b><span>' + esc(dc) + '</span><button class="link" data-a="semDicas">não mostrar mais dicas</button></div>';
+    h += '</section>';
     return h;
   }
   // telas que o cargo ainda não destrava
@@ -1286,6 +1302,7 @@ PG.ui = (function () {
       case 'apRever': apuracaoAbrir(G, [v], null); render(); return true;
       case 'ficha': UI.modal = { tipo: 'ficha' }; render(); return true;
       case 'dossie': UI.modal = { tipo: 'dossie', id: v }; render(); return true;
+      case 'semDicas': G.semDicas = true; render(); return true;
       case 'eqVer': UI.eqFuncao = v; render(); return true;
       case 'eqContratar': { var ce = UI.eqCands.lista[+v], rc = PG.equipe.contratar(G, UI.eqFuncao, ce); toast(rc.erro || rc.msg, !!rc.erro); if (!rc.erro) { UI.eqFuncao = null; UI.eqCands = null; } PG.jogo.salvar(G); render(); return true; }
       case 'eqDemitir': { var rdm = PG.equipe.demitir(G, v); toast(rdm.erro || rdm.msg, !!rdm.erro); PG.jogo.salvar(G); render(); return true; }
@@ -1721,7 +1738,7 @@ PG.ui = (function () {
         render(); break;
       case 'comecar': lerForm(); if (!NJ.nome.trim()) { toast('Escreva o nome do seu personagem.', true); document.getElementById('nj-nome').focus(); return; }
         NJ.idade = U.clamp(+NJ.idade || 30, 18, 70);
-        PG.jogo.novo({ nome: NJ.nome.trim(), idade: NJ.idade, pais: NJ.pais, partido: NJ.partido, ideo: NJ.ideo, formacao: NJ.formacao, inicio: NJ.inicio, base: NJ.base });
+        PG.jogo.novo({ nome: NJ.nome.trim(), idade: NJ.idade, pais: NJ.pais, partido: NJ.partido, ideo: NJ.ideo, formacao: NJ.formacao, inicio: NJ.inicio, base: NJ.base, cenario: NJ.cenario, dificuldade: NJ.dificuldade });
         PG.jogo.salvar(PG.G); UI.aba = 'gabinete'; render(); window.scrollTo(0, 0); break;
       case 'continuar': if (PG.jogo.carregar()) render(); else toast('Não foi possível carregar o jogo salvo.', true); break;
       case 'aba': UI.aba = v; UI.modal = null; render(); window.scrollTo(0, 0); break;
@@ -1733,7 +1750,7 @@ PG.ui = (function () {
         if (val && val.passo2) { if (m.acao === 'pleitear') { UI.modal = { tipo: 'arg', acao: m.acao, passo: 2, alvo: val.alvo }; } else { UI.modal = { tipo: 'arg', acao: m.acao, passo: 2, bill: val.bill, sentido: 'favor' }; } render(); return; }
         executar(m.acao, val); break; }
       case 'sentido': UI.modal.sentido = v; render(); break;
-      case 'fechar': apuracaoParar(); UI.modal = null; render(); break;
+      case 'fechar': apuracaoParar(); if (UI.modal && UI.modal.tipo === 'resumo' && G && G.relatorioPendente) { UI.modal = { tipo: 'anual', ano: G.relatorioPendente }; G.relatorioPendente = null; } else UI.modal = null; render(); break;
       case 'votar': K.votar(G, el.dataset.id, v); PG.jogo.salvar(G); toast('Voto registrado: ' + v.toUpperCase()); render(); break;
       case 'sancao': K.decidirSancao(G, el.dataset.id, v === '1'); PG.jogo.salvar(G); toast(v === '1' ? 'Projeto sancionado.' : 'Projeto vetado.'); render(); break;
       case 'carta': { var msg = K.resolveCarta(G, +v); PG.jogo.salvar(G); toast(msg || 'Decisão tomada.'); render(); break; }

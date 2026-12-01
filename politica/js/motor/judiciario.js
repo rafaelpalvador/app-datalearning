@@ -152,6 +152,7 @@ PG.jud = (function () {
     if (U.rand() < ch) {
       var z = novoJuiz(G, c, o.lean); z.nome = o.nome; z.indicado = p.nome; ct.juizes.push(z); ct.vagas = Math.max(0, ct.vagas - 1); ct.indicacao = null;
       PG.mundo.noticia(G, c.id, nomeCasa + ' aprova ' + o.nome + ', indicado(a) por ' + p.nome + ', para o(a) ' + c.def.corte + '.', 'jogador', { valencia: 0.6 });
+      if (PG.meta) PG.meta.marco(G, 'indicou ' + o.nome + ' para o(a) ' + c.def.corte);
       PG.carreira.registro(G, p, 'Sua indicação ' + o.nome + ' foi aprovada para o(a) ' + c.def.corte + '. Vai ficar lá por muitos anos.');
       return { msg: o.nome + ' aprovado(a) na sabatina (chance estimada ' + Math.round(ch * 100) + '%).' };
     }

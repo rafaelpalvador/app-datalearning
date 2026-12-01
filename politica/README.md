@@ -6,6 +6,22 @@ Jogo de navegador, sem instalação e sem dependências. Você começa como vere
 
 **IA no APK e no navegador:** toque em "IA" na ficha lateral, escolha o provedor, cole a sua chave e toque em Testar. A chave fica só no aparelho. Funcionam Claude (Anthropic), Gemini (tem cota gratuita), ChatGPT, OpenRouter e Groq (cota gratuita). O "Claude desta página" só existe dentro do claude.ai. Ollama e servidores sem HTTPS não funcionam no APK (o Android bloqueia conexões sem criptografia).
 
+## Novidades da v0.9 — o jogo vira simulador
+- **Mesa do mês**: o mês começa com capas, mercado e alertas dos assessores (votações, promessas em risco, parecer pendente, greves, CPIs); você gasta a agenda, enfrenta a arena e fecha o mês. Cada fase da carreira (baixo clero, oposição, base, ministro, chefe de governo, poder internacional) tem foco e mecânicas próprias, e telas como Economia e Mundo destravam com o cargo.
+- **Capital político e credibilidade**: moeda para pautar, liberar emendas, abrir CPI e indicar juízes. Promessas públicas rendem votos e ficam registradas: fazer o contrário vira manchete ("estelionato eleitoral").
+- **Termômetro social**: cada grupo tem apoio, mobilização e radicalização; grupo hostil, mobilizado e radical vai para a rua.
+- **Mercado em tempo real**: câmbio, bolsa e risco-país reagem na hora a leis, liminares, boatos e nomeações; a economia real responde meses depois.
+- **Tramitação de verdade**: comissão, relator, parecer (favorável, contrário ou substitutivo), painel de contagem com margem de erro e indecisos, e táticas: desidratar o texto, aceitar jabuti, liberar emendas, pedir urgência, adiar ou retirar.
+- **Judiciário**: cortes constitucionais com juízes reais (STF e Suprema Corte dos EUA) e fictícios, ações de inconstitucionalidade, liminares, julgamentos voto a voto, aposentadorias e indicações com sabatina.
+- **CPIs, greves e crises longas**: coleta de assinaturas, depoimentos, convocações e relatório final; greves setoriais que custam PIB até negociar, ceder ou reprimir; pandemia, enchente, crise bancária e apagão com decisões encadeadas.
+- **Bastidores ativos**: levantar a ficha de um rival, pressionar com o dossiê, vazar para tabloide, jornal econômico ou de referência, e soltar balão de ensaio.
+- **Ministérios**: leis só funcionam inteiras depois de regulamentadas; ministros têm competência; ministro que ofusca o chefe é fritado.
+- **Partido, coalizão e diplomacia**: fundo partidário, disputa pelo comando do partido e fundação de partido novo; contrato de coalizão com linhas vermelhas; cúpulas do G20, ONU, COP, OTAN, Conselho Europeu e Mercosul.
+- **Equipe, vida e legado**: chefe de gabinete, marqueteiro, tesoureiro, assessor de imprensa e advogado; família e saúde; legado calculado; a carreira continua com um herdeiro político.
+- **Sociedade civil e redes**: sindicatos, confederações, igrejas e movimentos de cada país; desinformação contra você e a tentação das "agências digitais".
+- **Cenários e dificuldade**: crise da dívida, governo à beira do impeachment, pandemia, país rachado, bonança e hiperinflação; níveis Aprendiz, Realista e Raposa velha.
+- **Conquistas, dicas e retrospectiva anual**; a IA passa a lembrar dos momentos marcantes da sua carreira (traições, promessas quebradas, leis, eleições) e usa isso nas conversas e nos acontecimentos.
+
 ## Novidades da v0.8
 - Dossiê de cada país europeu (Enciclopédia → Países, pelo nome do país na aba Mundo ou pelo Gabinete): sistema de governo e instituições, regras que fazem diferença (49.3, freio da dívida, voto de desconfiança construtivo, investidura, artigo 155, governo técnico, devolução), linha do tempo da história, economia, sociedade, forças políticas, tradições ideológicas e polêmicas do momento. Portugal, França, Alemanha, Espanha, Itália e Reino Unido em profundidade; Polônia, Países Baixos, Ucrânia, Suécia, Grécia, Hungria, Bélgica, Áustria, Irlanda, Suíça e Noruega em resumo.
 - Mais 8 países europeus no mundo simulado (Suécia, Grécia, Hungria, Bélgica, Áustria, Irlanda, Suíça e Noruega), com economia, partidos, eleições e jornais próprios; os da UE entram no Conselho Europeu.

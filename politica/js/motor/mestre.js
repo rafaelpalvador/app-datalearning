@@ -15,7 +15,8 @@ PG.mestre = (function () {
     var noticias = G.noticias.filter(function (n) { return n.pais === c.id || n.tipo === 'crise'; }).slice(0, 8).map(function (n) { return '- ' + n.txt; }).join('\n');
     var reg = p.registro.slice(0, 6).map(function (r) { return '- ' + r.txt; }).join('\n');
     var grupos = PG.GRUPOS.map(function (g) { return g.id + ' (' + g.nome + ') ' + Math.round(p.grupos[g.id] || 0); }).join(', ');
-    return 'DATA: ' + U.dataLonga(G.t) + '\nPAÍS: ' + PG.bast.contextoPais(G, c) +
+    var memoria = PG.meta ? PG.meta.memoriaTexto(G) : '';
+    return 'DATA: ' + U.dataLonga(G.t) + '\nPAÍS: ' + PG.bast.contextoPais(G, c) + (memoria ? '\nO QUE O JOGADOR FEZ E AS PESSOAS LEMBRAM (use para cobrar, elogiar ou chantagear):\n' + memoria : '') +
       '\nJOGADOR: ' + p.nome + ', ' + K().idade(p, G) + ' anos, ' + K().tituloAtual(p) + ', partido ' + PG.bast.sigla(c, p.partido) + (p.lider ? ' (líder do partido)' : '') + ', ideologia ' + U.byId(PG.IDEOLOGIAS, p.ideo).nome +
       '. Popularidade ' + Math.round(p.pop) + ', notoriedade ' + Math.round(p.fama) + ', prestígio ' + Math.round(p.prest) + ', reputação ' + Math.round(p.rep) + ', relação com o partido ' + Math.round(p.partidoRel) + ', fundos ' + p.fundos + ' mil' +
       (p.investigacao ? ', SOB INVESTIGAÇÃO (' + p.investigacao.nome + ', fase ' + p.investigacao.fase + ')' : '') + (p.candidatura ? ', candidato(a) a ' + K().cargoDef(p.pais, p.candidatura.cargo).titulo + ' em ' + U.dataLonga(p.candidatura.t) : '') +

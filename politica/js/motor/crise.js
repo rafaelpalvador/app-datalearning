@@ -248,6 +248,7 @@ PG.crise = (function () {
   function chantagear(G, npcId) {
     var p = G.jogador, c = G.paises[p.pais], n = U.byId(c.politicos || [], npcId), d = p.dossies && p.dossies[npcId];
     if (!n || !d) return { erro: 'Você não tem nada contra essa pessoa.' };
+    if (PG.meta) PG.meta.marco(G, 'pressionou ' + n.nome + ' com um dossiê');
     n.coagido = G.t; n.rel = Math.max(n.rel, 20); n.rancor = Math.min(100, (n.rancor || 0) + 50); n.deve = (n.deve || 0) + 3;
     p.provas = p.provas || []; p.provas.push({ tipo: 'chantagem', t: G.t }); p.risco = Math.min(1, (p.risco || 0) + 0.08);
     delete p.dossies[npcId];

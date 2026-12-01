@@ -274,6 +274,7 @@ PG.bast = (function () {
   function traicaoDoJogador(G, n, oque) {
     var p = G.jogador, c = G.paises[p.pais];
     n.rel -= 40; n.rancor = Math.min(100, n.rancor + 55); lembrar(G, n, 'Você ' + oque, -40);
+    if (PG.meta) PG.meta.marco(G, 'traiu ' + n.nome + ': ' + oque);
     PG.mundo.noticia(G, c.id, n.nome + ' (' + sigla(c, n.partido) + ') acusa ' + p.nome + ' de traição: "' + U.pick(['Palavra aqui vale ouro. Isso não fica assim.', 'Acordo é acordo. A bancada vai cobrar.', 'Quem trai uma vez trai sempre.']) + '"', 'jogador', { valencia: -0.6 });
     var f = n.faccao ? U.byId(c.faccoes, n.faccao) : null; if (f) f.rel -= 15;
     c.politicos.forEach(function (o) { if (o !== n && o.partido === n.partido) o.rel -= 5; });
@@ -290,7 +291,7 @@ PG.bast = (function () {
       Object.keys(b.npc).forEach(function (id) {
         var n = U.byId(c.politicos, id); if (!n) return;
         var oposicaoForte = Math.abs(PG.leg.alinhamento(PG.leg.polDe(b).pos, n.pos, b.revogar)) > 0.5;
-        if (U.chance((1 - n.lealdade) * (oposicaoForte ? 0.35 : 0.15))) {
+        if (U.chance((1 - n.lealdade) * (oposicaoForte ? 0.35 : 0.15) * (PG.meta ? PG.meta.dif(G).traicao : 1))) {
           delete b.npc[id];
           p.partidoRel -= 0;
           K().registro(G, p, n.nome + ' (' + sigla(c, n.partido) + ') roeu o acordo e mudou o voto em "' + PG.leg.nomeProjeto(b) + '".');
@@ -574,7 +575,8 @@ PG.bast = (function () {
       '. Controla cerca de ' + n.influencia + ' votos. Traços (0 a 1): ganância ' + n.ganancia.toFixed(2) + ', lealdade ' + n.lealdade.toFixed(2) + ', ambição ' + n.ambicao.toFixed(2) +
       '. Relação com o jogador: ' + Math.round(n.rel) + ' (−100 a 100), rancor ' + Math.round(n.rancor) + ', favores que deve ao jogador: ' + n.deve + (n.investigado ? '. Está sendo investigado(a).' : '') +
       (n.real ? '. ATENÇÃO: é uma pessoa real retratada num jogo de ficção. Mantenha as posições públicas conhecidas dela, sem caricatura, sem difamação; ela nunca aceita nem propõe nada ilegal e nunca "denuncia" o jogador' : '') +
-      '. Memória: ' + (n.memoria.slice(0, 5).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') || 'nenhum contato anterior') + '.';
+      '. Memória: ' + (n.memoria.slice(0, 5).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') || 'nenhum contato anterior') + '.' +
+      (PG.meta && G.jogador.marcos && G.jogador.marcos.length ? ' O que todo mundo sabe do jogador: ' + G.jogador.marcos.slice(0, 8).map(function (m) { return U.data(m.t) + ' ' + m.txt; }).join('; ') + '. Se fizer sentido, jogue isso na cara dele(a) ou use a favor na negociação.' : '');
     var conversa = historico.slice(-8).map(function (h) { return (h.de === 'jogador' ? p.nome : n.nome) + ': ' + h.txt; }).join('\n');
     var prompt = 'CONTEXTO: ' + contextoPais(G, c) + '\n\nVOCÊ INTERPRETA: ' + perfil + '\n\nPROJETOS EM TRAMITAÇÃO:\n' + (projetos || 'nenhum') +
       '\n\nO QUE O JOGADOR PODE OFERECER DE FATO (pelo cargo dele): ' + ofertas +

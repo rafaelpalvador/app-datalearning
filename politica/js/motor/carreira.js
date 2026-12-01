@@ -174,6 +174,7 @@ PG.carreira = (function () {
     var p = G.jogador;
     p.prest += 5; p.fama += 4;
     p.leisAprovadas.push({ t: G.t, nome: PG.leg.nomeProjeto(bill), pais: c ? c.id : 'ue' });
+    if (PG.meta) PG.meta.marco(G, 'aprovou a lei "' + PG.leg.nomeProjeto(bill) + '"');
     registro(G, p, 'Sua proposta "' + PG.leg.nomeProjeto(bill) + '" foi aprovada.');
     if (c) PG.bast.repercussao(G, 'Aprovada a lei "' + PG.leg.nomeProjeto(bill) + '", de autoria de ' + p.nome + '.', { pol: bill.pol, revogar: bill.revogar, valencia: 0.6, detalhe: (PG.eco.POL[bill.pol] || {}).desc });
     conquista(G, p, 'primeira_lei', 'Primeira lei aprovada');
@@ -290,7 +291,7 @@ PG.carreira = (function () {
       s = p.pop * 0.34 + p.fama * 0.3 + p.campanha * 0.35 + Math.min(18, forcaPartido * 0.7) + (p.fundosCampanha || 0) / 40 + (p.mandato && p.mandato.cargo === d.id ? 6 : 0) - (p.investigado ? 10 : 0) + baseGrupos(p) * 0.08;
       if (c.def.sistemaEleitoral === 'distrital' || c.id === 'us' || c.id === 'fr') s += (forcaPartido - 25) * 0.5; // distrital depende muito do partido
     }
-    s += ((p.cred != null ? p.cred : 60) - 60) * 0.1;
+    s += ((p.cred != null ? p.cred : 60) - 60) * 0.1 + (PG.meta ? PG.meta.dif(G).voto : 0);
     return { s: s, dif: dif };
   }
   function chanceLegislativa(G, p, c, d) {
@@ -345,6 +346,7 @@ PG.carreira = (function () {
       encerra(G, p, 'mandato');
     }
     PG.sis.capital(G, ganhou ? 15 : -5, ganhou ? 'vitória eleitoral' : 'derrota eleitoral');
+    if (PG.meta) PG.meta.marco(G, (ganhou ? 'venceu' : 'perdeu') + ' a eleição para ' + d.titulo);
     if (ganhou) {
       registro(G, p, 'Eleito(a) ' + d.titulo + '! ' + (detalhe || ''));
       PG.mundo.noticia(G, p.pais, p.nome + ' (' + U.byId(c.partidos, p.partido).sigla + ') é eleito(a) ' + d.titulo + '.', 'jogador');

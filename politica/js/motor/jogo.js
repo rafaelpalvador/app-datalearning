@@ -9,6 +9,8 @@ PG.jogo = (function () {
     PG.bast.iniciar(G, G.paises[opts.pais]);
     PG.sis.iniciaJogador(G.jogador); for (var k in G.paises) { PG.sis.iniciaPais(G.paises[k]); PG.jud.iniciar(G, G.paises[k]); }
     PG.elenco.aplicar(G, G.paises[opts.pais]);
+    G.dificuldade = opts.dificuldade || 'normal'; G.dicaInicio = 0;
+    PG.meta.aplicaCenario(G, opts.cenario || 'atual');
     PG.mundo.noticia(G, opts.pais, 'Janeiro de 2027. ' + (G.paises[opts.pais].cenario || '') + ' Começa a carreira de ' + opts.nome + '.', 'jogador');
     return G;
   }
@@ -33,6 +35,7 @@ PG.jogo = (function () {
     PG.corrida.mes(G);
     PG.imprensa.redacaoMes(G);
     if (PG.ia.usa('mestre')) PG.mestre.gerarMes(G);
+    PG.meta.mes(G);
     var resumo = { t: G.t, pop: p.pop - antes.pop, prest: p.prest - antes.prest, fama: p.fama - antes.fama, mudouCargo: antes.cargos !== PG.carreira.tituloAtual(p) };
     G.ultimoResumo = resumo;
     return resumo;
