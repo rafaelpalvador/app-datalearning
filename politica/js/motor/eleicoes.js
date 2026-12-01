@@ -111,7 +111,7 @@ PG.eleicoes = (function () {
         PG.mundo.noticia(G, c.id, 'Eleição para ' + cargo.titulo + ': ' + txt, 'eleicao');
         var pc1 = cands.filter(function (x) { return x.jogador; })[0];
         if (pc1 && pc1 !== r1[0] && pc1 !== r1[1]) PG.carreira.resultadoEleicao(G, j, cargo, false, pc1.pct, txt);
-        else if (pc1) j.candidatura.t = G.t + 1;
+        else if (pc1 && j.candidatura) j.candidatura.t = G.t + 1;
         PG.corrida.abreSegundo(G, c, cargo, r1, m1, txt);
         c.ultimaEleicao = { t: G.t, tipo: 'presidencial', cargo: cargo.titulo, cands: r1.map(function (x) { return { nome: x.nome, sigla: x.sigla, pct: x.pct }; }), mapa: mapa1, mapa2: null, colegio: false, segundoPendente: true };
         c.ultimaPres = c.ultimaEleicao;
@@ -262,7 +262,7 @@ PG.eleicoes = (function () {
 
   function forcaJogador(G, j, c, p, base) {
     var camp = (j.campanha || 0);
-    return base * 0.45 + j.pop * 0.22 + j.fama * 0.18 + camp * 0.25 + (j.fundosCampanha || 0) / 60 - (j.investigado ? 6 : 0) + (PG.carreira.ehChefeGoverno(j, c) ? (c.aprov - 40) * 0.35 : 0);
+    return ((j.cred != null ? j.cred : 60) - 60) * 0.08 + base * 0.45 + j.pop * 0.22 + j.fama * 0.18 + camp * 0.25 + (j.fundosCampanha || 0) / 60 - (j.investigado ? 6 : 0) + (PG.carreira.ehChefeGoverno(j, c) ? (c.aprov - 40) * 0.35 : 0);
   }
 
   function apurar(cands) {

@@ -11,6 +11,7 @@ PG.bast = (function () {
       ganancia: U.clamp(U.rand() * 0.8 + (fis ? 0.25 : 0), 0, 1), lealdade: U.clamp(0.35 + U.rand() * 0.6, 0, 1), ambicao: U.rand(),
       pos: { e: partido.pos.e + U.gauss() * 10, s: partido.pos.s + U.gauss() * 10, a: partido.pos.a, g: partido.pos.g }, rel: 0, rancor: 0, deve: 0, credor: 0, recebeu: false, investigado: false, memoria: [], nasc: U.ano(PG.G ? PG.G.t : 0) - U.rint(38, 72) };
     if (extra) for (var k in extra) n[k] = extra[k];
+    if (PG.sis) PG.sis.completaNpc(n);
     return n;
   }
 
@@ -147,6 +148,7 @@ PG.bast = (function () {
       if (f && f.odeia.indexOf(bill.pol) >= 0 && sentido !== 'contra') need += 25;
     }
     if (n.rancor > 40) need += n.rancor / 2;
+    need += (60 - (p.cred != null ? p.cred : 60)) / 3; // quem não cumpre promessas tem palavra mais barata
     return need;
   }
 
@@ -383,7 +385,7 @@ PG.bast = (function () {
     inv.desde = G.t;
     var culpa = U.clamp(inv.gravidade * 0.8 + Math.min(1, p.risco) * 0.3 - inv.defesa * 0.12, 0.03, 0.95);
     if (inv.fase === 'imprensa') { if (U.chance(culpa)) { inv.fase = 'inquerito'; PG.mundo.noticia(G, p.pais, 'Ministério Público abre inquérito sobre ' + p.nome + ' após reportagens (' + inv.nome + ').', 'jogador', { valencia: -1 }); } else { arquivar(G, p, 'A apuração jornalística não encontrou provas.'); } return; }
-    if (inv.fase === 'inquerito') { if (U.chance(culpa)) { inv.fase = 'denuncia'; PG.mundo.noticia(G, p.pais, 'Procuradoria denuncia ' + p.nome + ' por corrupção e lavagem de dinheiro.', 'jogador', { peso: 1, valencia: -1.5 }); p.pop -= 6; } else arquivar(G, p, 'Inquérito arquivado por falta de provas.'); return; }
+    if (inv.fase === 'inquerito') { if (U.chance(culpa)) { inv.fase = 'denuncia'; PG.sis.checaCorrupcao(G); PG.sis.capital(G, -10, 'denúncia do Ministério Público'); PG.mundo.noticia(G, p.pais, 'Procuradoria denuncia ' + p.nome + ' por corrupção e lavagem de dinheiro.', 'jogador', { peso: 1, valencia: -1.5 }); p.pop -= 6; } else arquivar(G, p, 'Inquérito arquivado por falta de provas.'); return; }
     if (inv.fase === 'denuncia') { inv.fase = 'julgamento'; PG.mundo.noticia(G, p.pais, (inv.foro ? c.def.corte : 'Justiça') + ' aceita a denúncia: ' + p.nome + ' vira réu(ré).', 'jogador', { valencia: -1.2 }); return; }
     if (inv.fase === 'julgamento') {
       if (U.chance(culpa)) {

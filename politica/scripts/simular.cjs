@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const raiz = path.join(__dirname, '..');
 const ORDEM = ['js/motor/util.js','js/data/ideologias.js','js/data/politicas.js','js/data/paises.js','js/data/organizacoes.js','js/data/midia.js','js/data/regioes.js','js/data/politicos-reais.js','js/data/eventos.js','js/data/europa.js','js/motor/ia.js',
-  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
+  'js/motor/economia.js','js/motor/legislativo.js','js/motor/mundo.js','js/motor/eleicoes.js','js/motor/imprensa.js','js/motor/bastidores.js','js/motor/leiscustom.js','js/motor/mapa.js','js/motor/elenco.js','js/motor/mestre.js','js/motor/eventos.js','js/motor/corrida.js','js/motor/sistema.js','js/motor/tramitacao.js','js/motor/judiciario.js','js/motor/carreira.js','js/motor/acoes.js','js/motor/jogo.js'];
 const ctx = { console, Math, JSON, setTimeout, localStorage: { getItem(){return null}, setItem(){}, removeItem(){} } };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ORDEM) vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -36,6 +36,8 @@ for (let i = 0; i < meses; i++) {
       else if (a.arg === 'projeto_ue') { const bs = G.ue.projetos.filter(b => b.estado==='tramitando'); if (!bs.length) continue; arg = U.pick(bs).id; }
       else if (a.arg === 'local') arg = U.pick(PG.PROJETOS_LOCAIS).id;
       else if (a.arg === 'cargo_eletivo') { const cs = def.cargos.filter(c => c.acesso==='eleicao' && c.nivel >= PG.carreira.nivelMax(p)); if (!cs.length) continue; arg = U.pick(cs).id; }
+      else if (a.arg === 'lei_vigente') { const bs = G.paises[pais].projetos.filter(b => b.estado === 'aprovada'); if (!bs.length) continue; arg = U.pick(bs).pol; }
+      else if (a.arg === 'promessa') arg = U.pick(PG.sis.PROMESSAS).id;
       else if (a.arg === 'campanha') arg = U.pick(['comicio','tv','debate','porta','digital']);
       else if (a.arg === 'nomeacao') arg = { alvo: U.pick(['ministro','pres_casa','comissario']), area: U.pick(Object.keys(PG.AREAS)) };
       else if (a.arg === 'org') arg = U.pick(PG.ORGS).id;
@@ -46,6 +48,7 @@ for (let i = 0; i < meses; i++) {
       if (['aposentar','trocar_partido','renunciar','def_delatar'].includes(a.id)) continue;
       PG.acoes.executar(G, a.id, arg);
     }
+    { const ct = G.paises[pais].corte; if (ct && ct.indicacao) PG.jud.indicar(G, U.rint(0, 3)); }
     PG.jogo.avancar(G);
   } catch (e) { erros++; console.log('ERRO t=' + G.t, e.stack.split('\n').slice(0,4).join(' | ')); if (erros > 5) break; }
 }
@@ -72,3 +75,6 @@ console.log('Tamanho do save:', (JSON.stringify(G).length/1024).toFixed(0), 'KB'
 console.log('Eleições arquivadas:', (G.eleicoesHist||[]).length); (G.eleicoesHist||[]).slice(0, 8).forEach(e => console.log('  ', U.data(e.t), e.titulo, '|', e.txt.slice(0, 140), e.jogador ? (e.ganhou ? '[VENCEU]' : '[PERDEU]') : ''));
 console.log('Apurações guardadas:', (G.apuracoes||[]).length, (G.apuracoes||[]).map(a => a.titulo + ':' + a.frames.length + 'q').join(', '));
 console.log('Corridas:', (G.corridas||[]).map(r => r.titulo + ' ' + r.modo + ' t' + r.t + ' pesq ' + r.pesq.length + (r.encerrada ? ' fim' : '')).join(' | '));
+for (const k of Object.keys(G.paises)) { const m = G.paises[k].mkt; if (m) console.log('mercado', k, 'fx', m.fx.toFixed(2), 'bolsa', Math.round(m.bolsa), 'risco', Math.round(m.risco), '| protestos', Object.keys(G.paises[k].protestos||{}).length); }
+console.log('Capital', Math.round(p.capital), 'cred', Math.round(p.cred), 'promessas', (p.promessasPub||[]).map(x=>x.id+':'+x.estado).join(','));
+{ const ct = G.paises[pais].corte; if (ct) console.log('Corte:', ct.juizes.length, 'juízes, vagas', ct.vagas, '| decisões', ct.decisoes.map(d => d.resultado + ':' + d.nome.slice(0, 25)).slice(0, 6).join('; '), '| juízes', ct.juizes.map(z => z.nome.split(' ').slice(-1)[0] + (z.real ? '*' : '')).join(',')); }

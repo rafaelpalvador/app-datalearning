@@ -93,6 +93,8 @@ PG.leg = (function () {
     bill.apoioPublico = PG.eco.apoioPublico(pol, revogar);
     bill.numero = (c.contador = (c.contador || 0) + 1) + '/' + U.ano(G.t);
     c.projetos.push(bill);
+    if (PG.tram) PG.tram.abrir(G, c, bill);
+    if (autor && autor.tipo === 'jogador' && PG.sis) PG.sis.checaPromessas(G, polId, !revogar, 'apresentou "' + nomeProjeto(bill) + '"');
     if (bill.mp) aplicar(G, c, bill, true);
     return bill;
   }
@@ -129,7 +131,7 @@ PG.leg = (function () {
   function avancar(G, c, bill) {
     var etapas = c.def.leg.etapas;
     bill.etapa++;
-    if (bill.etapa < etapas.length) { bill.proxVotacao = G.t + 1; return; }
+    if (bill.etapa < etapas.length) { bill.proxVotacao = G.t + 1; if (PG.tram) PG.tram.abrir(G, c, bill); return; }
     // fase de sanção
     if (bill.pec) { promulgar(G, c, bill, 'Promulgada pelas Mesas do Congresso (emenda constitucional dispensa sanção).'); return; }
     var s = c.def.leg.sancao;
@@ -166,7 +168,9 @@ PG.leg = (function () {
     if (!bill.mp) aplicar(G, c, bill, false);
     else { c.leis[bill.pol] && (c.leis[bill.pol].provisorio = false); PG.mundo.reacaoLei(G, c, bill); }
     PG.mundo.noticia(G, c.id, '"' + nomeProjeto(bill) + '" vira lei. ' + (txt || ''), 'lei');
+    if (PG.sis) { var pz = POL[bill.pol] || {}, gm = (pz.gr && pz.gr.merc || 0) * (bill.revogar ? -1 : 1), dfx = (pz.ef && pz.ef.def || 0) * (bill.revogar ? -1 : 1); if (Math.abs(gm) + Math.abs(dfx) > 3) PG.sis.choque(G, c, gm / 8 - dfx * 0.8, 'aprovação de "' + nomeProjeto(bill) + '"'); }
     if (bill.autor.tipo === 'jogador') PG.carreira.leiAprovada(G, bill, c);
+    if (PG.tram) PG.tram.aoPromulgar(G, c, bill);
     PG.mundo.revisaoJudicial(G, c, bill);
   }
 
@@ -179,6 +183,7 @@ PG.leg = (function () {
 
   // processa os projetos de um país no fim do mês
   function mes(G, c) {
+    if (PG.tram) PG.tram.mes(G, c);
     c.projetos.forEach(function (bill) {
       if (bill.estado === 'sancao' && bill.prazo <= G.t) {
         // sanção tácita

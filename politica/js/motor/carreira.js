@@ -139,6 +139,7 @@ PG.carreira = (function () {
   function reacaoVoto(G, p, bill, voto) {
     if (voto !== 'sim' && voto !== 'nao') return;
     var pol = PG.leg.polDe(bill), k = voto === 'sim' ? 1 : -1;
+    PG.sis.checaPromessas(G, bill.pol, (voto === 'sim') !== !!bill.revogar, voto === 'sim' ? 'votou a favor de "' + PG.leg.nomeProjeto(bill) + '"' : 'votou contra "' + PG.leg.nomeProjeto(bill) + '"');
     PG.GRUPOS.forEach(function (g) { p.grupos[g.id] += PG.eco.reacaoGrupo(pol, g, bill.revogar) * 0.3 * k; });
     var al = PG.leg.alinhamento(pol.pos, p.pos, bill.revogar) * k;
     if (al < -0.25) { p.coer -= 3; p.pop -= 1; }
@@ -169,6 +170,7 @@ PG.carreira = (function () {
   }
 
   function leiAprovada(G, bill, c) {
+    PG.sis.capital(G, 8, 'lei sua aprovada');
     var p = G.jogador;
     p.prest += 5; p.fama += 4;
     p.leisAprovadas.push({ t: G.t, nome: PG.leg.nomeProjeto(bill), pais: c ? c.id : 'ue' });
@@ -179,6 +181,7 @@ PG.carreira = (function () {
     limites(p);
   }
   function leiRejeitada(G, bill) {
+    PG.sis.capital(G, -8, 'projeto seu derrotado');
     var p = G.jogador; p.prest -= 2;
     registro(G, p, 'Sua proposta "' + PG.leg.nomeProjeto(bill) + '" foi rejeitada.'); limites(p);
   }
@@ -287,6 +290,7 @@ PG.carreira = (function () {
       s = p.pop * 0.34 + p.fama * 0.3 + p.campanha * 0.35 + Math.min(18, forcaPartido * 0.7) + (p.fundosCampanha || 0) / 40 + (p.mandato && p.mandato.cargo === d.id ? 6 : 0) - (p.investigado ? 10 : 0) + baseGrupos(p) * 0.08;
       if (c.def.sistemaEleitoral === 'distrital' || c.id === 'us' || c.id === 'fr') s += (forcaPartido - 25) * 0.5; // distrital depende muito do partido
     }
+    s += ((p.cred != null ? p.cred : 60) - 60) * 0.1;
     return { s: s, dif: dif };
   }
   function chanceLegislativa(G, p, c, d) {
@@ -340,6 +344,7 @@ PG.carreira = (function () {
       if (!ganhou) registro(G, p, 'Seu mandato de ' + d.titulo + ' terminou.');
       encerra(G, p, 'mandato');
     }
+    PG.sis.capital(G, ganhou ? 15 : -5, ganhou ? 'vitória eleitoral' : 'derrota eleitoral');
     if (ganhou) {
       registro(G, p, 'Eleito(a) ' + d.titulo + '! ' + (detalhe || ''));
       PG.mundo.noticia(G, p.pais, p.nome + ' (' + U.byId(c.partidos, p.partido).sigla + ') é eleito(a) ' + d.titulo + '.', 'jogador');

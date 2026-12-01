@@ -7,6 +7,7 @@ PG.jogo = (function () {
     var G = PG.mundo.criar(seed);
     PG.carreira.novoJogador(G, opts);
     PG.bast.iniciar(G, G.paises[opts.pais]);
+    PG.sis.iniciaJogador(G.jogador); for (var k in G.paises) { PG.sis.iniciaPais(G.paises[k]); PG.jud.iniciar(G, G.paises[k]); }
     PG.elenco.aplicar(G, G.paises[opts.pais]);
     PG.mundo.noticia(G, opts.pais, 'Janeiro de 2027. ' + (G.paises[opts.pais].cenario || '') + ' Começa a carreira de ' + opts.nome + '.', 'jogador');
     return G;
@@ -21,6 +22,8 @@ PG.jogo = (function () {
     PG.carreira.mes(G);
     PG.bast.mes(G);
     PG.elenco.mes(G);
+    PG.sis.mes(G);
+    PG.jud.mes(G);
     var c = G.paises[p.pais];
     if (G.t % 4 === 2 && !PG.carreira.ehChefeGoverno(p, c) && PG.ia.usa('leisNPC')) PG.leisCustom.leiDoGoverno(G, c);
     G.acontecimentos = (G.acontecimentos || []).filter(function (a) { return !a.resolvido && G.t - a.t < 3; });
@@ -39,12 +42,14 @@ PG.jogo = (function () {
   function carregar() {
     try {
       var s = localStorage.getItem(CHAVE); if (!s) return null;
-      var G = JSON.parse(s); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); return G;
+      var G = JSON.parse(s); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); compat(G); return G;
     } catch (e) { return null; }
   }
   function apagar() { try { localStorage.removeItem(CHAVE); } catch (e) { /* sem armazenamento */ } }
   function exportar(G) { return btoa(unescape(encodeURIComponent(JSON.stringify(G)))); }
-  function importar(txt) { var G = JSON.parse(decodeURIComponent(escape(atob(txt.trim())))); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); return G; }
+  function importar(txt) { var G = JSON.parse(decodeURIComponent(escape(atob(txt.trim())))); PG.G = G; PG.mundo.anexarTodos(G); PG.leisCustom.registrarTodas(G); compat(G); return G; }
+  // saves antigos ganham os sistemas novos
+  function compat(G) { if (G.jogador) PG.sis.iniciaJogador(G.jogador); for (var k in G.paises) PG.sis.iniciaPais(G.paises[k]); }
 
   return { novo: novo, avancar: avancar, salvar: salvar, carregar: carregar, apagar: apagar, exportar: exportar, importar: importar };
 })();

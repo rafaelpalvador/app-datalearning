@@ -150,7 +150,7 @@ PG.ui = (function () {
       '<div class="ficha-nome">' + esc(p.nome) + '</div><div class="ficha-cargo small">' + esc(K.tituloAtual(p)) + '</div></div></div><div class="stack">' +
       '<div class="row">' + chipPartido(pa) + (p.lider ? '<span class="pill accent">líder do partido</span>' : '') + '<span class="pill">' + ideoNome(p.ideo) + '</span></div></div>';
     h += '<div class="stats">' + stat('Popularidade', p.pop, 100, p.pop < 30 ? 'bad' : p.pop > 60 ? 'good' : '') + stat('Notoriedade', p.fama) + stat('Prestígio', p.prest) +
-      stat('Reputação', p.rep, 100, p.rep < 35 ? 'bad' : '') + stat('Relação com o partido', p.partidoRel, 100, p.partidoRel < 25 ? 'bad' : '') + stat('Coerência', p.coer, 100, p.coer < 35 ? 'bad' : '') + '</div>';
+      stat('Reputação', p.rep, 100, p.rep < 35 ? 'bad' : '') + stat('Relação com o partido', p.partidoRel, 100, p.partidoRel < 25 ? 'bad' : '') + stat('Coerência', p.coer, 100, p.coer < 35 ? 'bad' : '') + stat('Capital político', p.capital || 0, 100, (p.capital || 0) < 15 ? 'bad' : (p.capital || 0) > 60 ? 'good' : '') + stat('Credibilidade', p.cred != null ? p.cred : 60, 100, (p.cred || 60) < 40 ? 'bad' : '') + '</div>';
     h += '<div class="row between"><span class="small muted">Fundos de campanha</span><span class="num">' + ({ real: 'R$', euro: '€', 'dólar': 'US$', libra: '£', peso: '$' }[c.def.moeda] || '$') + ' ' + U.fmt(p.fundos) + ' mil</span></div>';
     h += '<div class="row between"><span class="small muted">Agenda do mês</span><span class="agenda-dots">' + Array.apply(null, Array(p.paMax)).map(function (_, i) { return '<i class="' + (i < p.pa ? 'on' : '') + '"></i>'; }).join('') + '</span></div>';
     if (p.candidatura) {
@@ -195,7 +195,7 @@ PG.ui = (function () {
   }
 
   function abaGabinete(G) {
-    var p = G.jogador, c = G.paises[p.pais], h = '';
+    var p = G.jogador, c = G.paises[p.pais], h = mesaHTML(G);
     if (G.cartaPendente) {
       var k = U.byId(PG.CARTAS, G.cartaPendente);
       h += '<section class="card alert"><span class="eyebrow">Decisão</span><h2>' + esc(k.titulo) + '</h2><p>' + esc(k.texto) + '</p><div class="opcao-lista">' +
@@ -271,6 +271,7 @@ PG.ui = (function () {
     h += '<p class="small muted">' + esc(pol.desc || '') + ' <i>Exemplo real: ' + esc(pol.exemplo) + '.</i></p>';
     h += '<div class="row"><span class="pill ' + (b.apoioPublico >= 55 ? 'good' : b.apoioPublico < 45 ? 'bad' : '') + '">' + U.fmt(b.apoioPublico, 0) + '% da população a favor</span>' + efeitosChips(pol.ef, b.revogar) + '</div>';
     h += trilhaHTML(c, b);
+    if (b.estado === 'tramitando') h += comissaoHTML(G, c, b);
     if (b.estado === 'tramitando') {
       var pv = previsao(G, c, b);
       var lim = pv.L.tipo === 'simples' ? 'maioria simples' : pv.L.tipo === 'cloture' ? pv.L.n + ' votos para encerrar o debate (filibuster)' : pv.L.n + ' votos (' + pv.L.tipo + ')';
@@ -295,6 +296,36 @@ PG.ui = (function () {
         '<div class="scroll-x"><table class="t"><tr><th>Bancada</th><th>Sim</th><th>Não</th><th>Ausentes</th></tr>' + (ult.partidos || []).map(function (x) { return '<tr><td><span class="partido-chip"><i style="background:' + x.cor + '"></i>' + esc(x.sigla) + '</span></td><td class="n">' + x.sim + '</td><td class="n">' + x.nao + '</td><td class="n">' + x.abst + '</td></tr>'; }).join('') + '</table></div></details>';
     }
     return h + '</article>';
+  }
+  function tribunalHTML(G, c) {
+    PG.jud.iniciar(G, c); var ct = c.corte; if (!ct) return '';
+    var R = PG.jud.regras(c), bl = PG.jud.blocos(c);
+    var h = '<section class="card tribunal"><div class="row between"><h3>' + esc(c.def.corte) + '</h3><span class="pill">' + ct.juizes.length + ' de ' + R.n + (ct.vagas ? ' · ' + ct.vagas + ' vaga(s)' : '') + '</span></div><p class="small muted">' + esc(R.txt) + '</p>';
+    h += '<div class="bancada">' + ct.juizes.slice().sort(function (a, b) { return a.lean - b.lean; }).map(function (z) { var cor = z.lean < -0.25 ? '#3d6fd6' : z.lean > 0.25 ? '#c0392b' : '#8a857a'; return '<span class="toga" style="--c:' + cor + '" title="' + esc(z.nome + (z.real ? ' (real)' : '') + (z.indicado ? ' · indicado(a) por ' + z.indicado : '') + (z.ate ? ' · mandato até ' + U.data(z.ate) : ' · ' + (U.ano(G.t) - z.nasc) + ' anos')) + '"><i></i><small>' + esc(z.nome.split(' ').slice(-1)[0]) + '</small></span>'; }).join('') + '</div>';
+    h += '<p class="tiny muted">Inclinação estimada: ' + bl.prog + ' progressistas/garantistas · ' + bl.centro + ' ao centro · ' + bl.cons + ' conservadores.</p>';
+    if (ct.indicacao) h += '<div class="card alert"><span class="eyebrow">Indicação · prazo ' + U.dataLonga(ct.indicacao.prazo) + '</span><b>' + esc(ct.indicacao.motivo) + '</b><p class="small">Escolha quem indicar. Custa 12 de capital político e passa por sabatina.</p><div class="opcao-lista">' + ct.indicacao.opcoes.map(function (o, i) { var pf = U.byId(PG.jud.PERFIS, o.perfil); return '<button class="opcao" data-a="indicarJuiz" data-v="' + i + '"' + (o.rejeitada ? ' disabled' : '') + '><span class="tt">' + esc(o.nome) + ' · ' + esc(pf.nome) + (o.rejeitada ? ' <span class="pill bad">rejeitado(a)</span>' : '') + '</span><span class="small muted">' + esc(pf.desc) + ' Inclinação: ' + (o.lean < -0.25 ? 'progressista' : o.lean > 0.25 ? 'conservadora' : 'centro') + '.</span></button>'; }).join('') + '</div></div>';
+    if (ct.pauta.length) h += '<div class="stack"><span class="eyebrow">Na pauta</span>' + ct.pauta.map(function (a) { return '<div class="small">⚖ "' + esc(a.nome) + '" — ação de ' + esc(a.autor === 'jogador' ? 'você' : a.autor) + ' · julgamento previsto para ' + U.data(a.julgarEm) + (a.liminar ? ' · <b class="down">suspensa por liminar de ' + esc(a.liminar) + '</b>' : '') + '</div>'; }).join('') + '</div>';
+    if (ct.decisoes.length) h += '<details><summary>Decisões recentes (' + ct.decisoes.length + ')</summary>' + ct.decisoes.slice(0, 8).map(function (a) { return '<div class="small"><b class="' + (a.resultado === 'constitucional' ? 'up' : 'down') + '">' + a.resultado + '</b> · "' + esc(a.nome) + '" (' + a.placar + ', ' + U.data(a.julgadaEm) + ')</div>'; }).join('') + '</details>';
+    return h + '</section>';
+  }
+  function comissaoHTML(G, c, b) {
+    var h = '', com = b.com;
+    if (com) {
+      var rel = com.relator === 'jogador' ? 'você' : (U.byId(c.politicos || [], com.relator) || {}).nome || 'a definir';
+      h += '<div class="com"><span class="eyebrow">' + esc(com.casaNome) + ' · ' + esc(com.nome) + '</span><span class="small">Relator(a): <b>' + esc(rel) + '</b> · ' + (com.parecer ? 'parecer <b>' + PG.tram.NOME_PARECER[com.parecer] + '</b>' : 'parecer até ' + U.dataLonga(com.ate)) + '</span>';
+      if (com.relator === 'jogador' && !com.parecer) h += '<div class="row"><button class="btn sm good" data-a="parecer" data-id="' + b.id + '" data-v="favoravel">Parecer favorável</button><button class="btn sm" data-a="parecer" data-id="' + b.id + '" data-v="substitutivo">Substitutivo (texto mais brando)</button><button class="btn sm bad" data-a="parecer" data-id="' + b.id + '" data-v="contrario">Parecer contrário</button></div>';
+      h += '</div>';
+    }
+    if (PG.tram.podeArticular(G, G.jogador, c, b)) {
+      var ct = PG.tram.contagem(G, c, b), pct = U.clamp(ct.sim / ct.total * 100, 0, 100), alvo = ct.precisa / ct.total * 100;
+      h += '<details class="painel"' + (UI.painelAberto === b.id ? ' open' : '') + '><summary>Painel de votos · ' + (ct.chance > 0.75 ? 'aprovação provável' : ct.chance > 0.45 ? 'votação apertada' : 'derrota provável') + ' (' + Math.round(ct.chance * 100) + '%)</summary>' +
+        '<div class="placar-est"><div class="pe-bar"><i style="width:' + pct + '%"></i><b style="left:' + alvo + '%"></b></div><span class="small">Estimativa no(a) ' + esc(ct.casaNome) + ': <b class="num">' + ct.sim + ' ± ' + ct.margem + '</b> votos a favor · precisa de <b class="num">' + ct.precisa + '</b>' + (ct.tipo !== 'simples' ? ' (' + ct.tipo + ')' : '') + '</span></div>' +
+        '<div class="pe-part">' + ct.partidos.map(function (x) { return '<span title="' + esc(x.sigla) + ': ' + x.sim + ' de ' + x.n + '"><i style="background:' + x.cor + ';opacity:' + (0.25 + x.prob * 0.75).toFixed(2) + '"></i>' + esc(x.sigla) + ' <b class="num">' + x.sim + '/' + x.n + '</b></span>'; }).join('') + '</div>' +
+        (ct.indecisos.length ? '<div class="small"><b>Indecisos que valem conversa:</b> ' + ct.indecisos.map(function (n) { return '<button class="link" data-a="negociar" data-v="' + n.id + '">' + esc(n.nome) + '</button> <span class="muted">(' + esc(PG.bast.sigla(c, n.partido)) + ', ' + n.influencia + ' votos)</span>'; }).join(' · ') + '</div>' : '') +
+        '<div class="taticas">' + PG.tram.taticas(G, c, b).map(function (t) { return '<button class="tat" data-a="tatica" data-id="' + b.id + '" data-v="' + t.id + '"' + (t.ok ? '' : ' disabled') + '><b>' + esc(t.nome) + (t.custo ? ' <span class="pill">' + t.custo + ' capital</span>' : '') + '</b><span class="tiny muted">' + esc(t.desc) + '</span></button>'; }).join('') + '</div>' +
+        (b.jabuti ? '<p class="tiny muted">Jabuti pendurado no texto: "' + esc(b.jabuti.nome) + '".</p>' : '') + '</details>';
+    }
+    return h;
   }
   function billUEHTML(G, b) {
     var p = G.jogador, pol = PG.eco.POLUE[b.pol], c = G.paises[p.pais];
@@ -349,14 +380,36 @@ PG.ui = (function () {
     var rec2 = c.projetos.filter(function (b) { return ['aprovada', 'rejeitada', 'vetada', 'caducou', 'derrubada_corte'].indexOf(b.estado) >= 0; }).slice(-8).reverse();
     if (rec2.length) h += '<section class="stack"><h3>Decididos recentemente</h3>' + rec2.map(function (b) { return billHTML(G, c, b); }).join('') + '</section>';
     if (c.ue && G.ue.projetos.some(function (b) { return b.estado === 'tramitando'; })) h += '<section class="card flat"><p class="small">Há legislação europeia em tramitação. <button class="btn sm" data-a="casa" data-v="pe">Ver Parlamento Europeu</button></p></section>';
+    h += tribunalHTML(G, c);
     h += '<section class="card"><h3>Leis em vigor que o jogo acompanha</h3><div class="row">' + Object.keys(c.leis).map(function (id) { var pol = PG.eco.POL[id]; return pol ? '<span class="pill' + (c.leis[id].provisorio ? ' warn' : '') + '" title="' + esc(pol.exemplo) + '">' + esc(pol.nome) + (c.leis[id].provisorio ? ' (provisória)' : '') + '</span>' : ''; }).join('') + '</div></section>';
     return h;
   }
 
   // ----- Economia -----
+  function mercadoHTML(G, c) {
+    var m = c.mkt, inf = PG.sis.infoMercado(c); if (!m || !inf) return '';
+    function card(l, v, d, hist, txt, bomSobe) { var cls = Math.abs(d) < 0.05 ? 'muted' : (d > 0) === bomSobe ? 'up' : 'down'; return '<div class="mk"><span class="eyebrow">' + esc(l) + '</span><b class="num">' + v + '</b><small class="' + cls + '">' + txt + '</small>' + sparkline(hist) + '</div>'; }
+    var fxBomSobe = !!inf.dxy;
+    return '<section class="card"><div class="row between"><h3>Mercado agora</h3><span class="small muted">Reage na hora a falas, nomeações e boatos. A economia real responde meses depois.</span></div><div class="mercado">' +
+      card('Câmbio · ' + inf.moeda, U.fmt(m.fx, m.fx < 10 ? 2 : 0), m.var.fx, m.hist.fx, U.sinal(m.var.fx, 1) + '% no mês', fxBomSobe) +
+      card(inf.indice, U.fmt(m.bolsa, 0), m.var.bolsa, m.hist.bolsa, U.sinal(m.var.bolsa, 1) + '% no mês', true) +
+      card(inf.riscoNome, U.fmt(m.risco, 0) + ' pb', m.var.risco, m.hist.risco, U.sinal(m.var.risco, 0) + ' pb no mês', false) + '</div>' +
+      (m.motivos.length ? '<div class="small"><span class="eyebrow">O que mexeu no mercado</span>' + m.motivos.slice(0, 4).map(function (x) { return '<div><span class="' + (x.x > 0 ? 'up' : 'down') + '">' + (x.x > 0 ? '▲' : '▼') + '</span> ' + U.data(x.t) + ' · ' + esc(x.txt) + '</div>'; }).join('') + '</div>' : '') + '</section>';
+  }
+  function termometroHTML(G, c) {
+    if (!c.blocos) return '';
+    var p = G.jogador, meu = c.id === p.pais;
+    return '<section class="card"><div class="row between"><h3>Termômetro social</h3><span class="small muted">Apoio ao governo, quanto cada grupo está mobilizado e radicalizado' + (meu ? ', e o que pensam de você' : '') + '.</span></div><div class="scroll-x"><table class="t termo"><tr><th>Grupo</th><th class="n">Apoio ao governo</th><th class="n">Mobilização</th><th class="n">Radicalização</th>' + (meu ? '<th class="n">Com você</th>' : '') + '</tr>' +
+      PG.GRUPOS.map(function (g) { var b = c.blocos[g.id], ap = c.humor[g.id] != null ? c.humor[g.id] : 50, vc = p.grupos[g.id] || 0;
+        function barra(v, ruim) { return '<span class="mini"><i style="width:' + Math.round(v) + '%" class="' + (ruim ? 'r' : '') + '"></i></span>' + Math.round(v); }
+        return '<tr><td>' + esc(g.nome) + (ap < 32 && b.mob > 58 && b.rad > 38 ? ' <span class="pill bad">risco de protesto</span>' : '') + '</td><td class="n">' + barra(ap, ap < 35) + '</td><td class="n">' + barra(b.mob, b.mob > 65) + '</td><td class="n">' + barra(b.rad, b.rad > 45) + '</td>' + (meu ? '<td class="n ' + (vc > 10 ? 'up' : vc < -10 ? 'down' : '') + '">' + U.sinal(vc, 0) + '</td>' : '') + '</tr>'; }).join('') + '</table></div></section>';
+  }
+
   function abaEconomia(G) {
     var p = G.jogador, id = UI.ecoPais || p.pais, c = PG.mundo.pais(G, id), E = c.eco, P = c.par, d = c.def;
-    var h = '<div class="row between"><h2>' + d.bandeira + ' Economia de ' + esc(d.nome) + '</h2><select id="eco-pais" aria-label="País">' + PG.mundo.todos(G).map(function (x) { return '<option value="' + x.id + '"' + (x.id === id ? ' selected' : '') + '>' + x.def.bandeira + ' ' + esc(x.def.nome) + '</option>'; }).join('') + '</select></div>';
+    var h = '';
+    h += mercadoHTML(G, c) + termometroHTML(G, c);
+    h += '<div class="row between"><h2>' + d.bandeira + ' Economia de ' + esc(d.nome) + '</h2><select id="eco-pais" aria-label="País">' + PG.mundo.todos(G).map(function (x) { return '<option value="' + x.id + '"' + (x.id === id ? ' selected' : '') + '>' + x.def.bandeira + ' ' + esc(x.def.nome) + '</option>'; }).join('') + '</select></div>';
     function card(l, v, suf, hist, ref, nota, bomAlto) {
       var ult = hist[hist.length - 13], delta = ult != null ? v - ult : 0;
       var cls = Math.abs(delta) < 0.05 ? '' : (delta > 0) === bomAlto ? 'up' : 'down';
@@ -429,6 +482,8 @@ PG.ui = (function () {
     }).join('') + '</div></section>';
     h += '<div class="grid g2"><section class="card"><h3>Trajetória</h3>' + (p.historico.length ? '<div class="news">' + p.historico.slice().reverse().map(function (x) { var dd = K.cargoDef(p.pais, x.cargo); return '<div class="news-item"><span class="d">' + U.data(x.de) + '</span><span>' + esc(dd.titulo) + (x.area ? ' — ' + esc(PG.AREAS[x.area]) : '') + ' <span class="muted small">até ' + U.data(x.ate) + '</span></span></div>'; }).join('') + '</div>' : '<p class="empty">Ainda sem cargos encerrados.</p>') +
       '<h3>Leis aprovadas por você</h3>' + (p.leisAprovadas.length ? '<div class="row">' + p.leisAprovadas.map(function (l) { return '<span class="pill good">' + esc(l.nome) + '</span>'; }).join('') + '</div>' : '<p class="empty">Nenhuma ainda.</p>') + '</section>';
+    var prs = (p.promessasPub || []).slice().reverse();
+    h += '<section class="card"><div class="row between"><h3>Suas promessas públicas</h3><span class="pill ' + ((p.cred || 60) < 40 ? 'bad' : (p.cred || 60) > 70 ? 'good' : '') + '">credibilidade ' + Math.round(p.cred != null ? p.cred : 60) + '</span></div>' + (prs.length ? prs.map(function (x) { var pr = U.byId(PG.sis.PROMESSAS, x.id); return '<div class="dever ' + (x.estado === 'quebrada' ? 'pend' : x.cumpridaUma ? 'ok' : '') + '"><b>' + (x.estado === 'quebrada' ? 'quebrada' : x.cumpridaUma ? 'cumprida' : 'em pé') + '</b><span class="small">“' + esc(pr ? pr.txt : x.id) + '” — ' + U.data(x.t) + (x.estado === 'quebrada' ? ', quebrada em ' + U.data(x.quebradaEm) : '') + '</span></div>'; }).join('') : '<p class="empty">Nenhuma promessa pública ainda. Prometer rende apoio, mas fica registrado.</p>') + '</section>';
     h += '<section class="card"><h3>Conquistas</h3>' + (p.conquistas.length ? p.conquistas.map(function (x) { return '<div class="dever ok"><b>' + U.data(x.t) + '</b><span>' + esc(x.nome) + '</span></div>'; }).join('') : '<p class="empty">Nenhuma ainda.</p>') +
       '<h3>Relação com os grupos sociais</h3>' + PG.GRUPOS.map(function (g) { var v = p.grupos[g.id] || 0; return '<div class="stat ' + (v < -20 ? 'bad' : v > 20 ? 'good' : '') + '"><span class="lbl">' + esc(g.nome) + '</span><span class="val">' + U.sinal(v, 0) + '</span><div class="bar"><span style="width:' + ((v + 100) / 2) + '%"></span></div></div>'; }).join('') + '</section></div>';
     return h;
@@ -544,6 +599,12 @@ PG.ui = (function () {
           var ch = !err && x.tipo !== 'chefe_ambos' && x.tipo !== 'chefe_estado' && x.acesso === 'eleicao' ? (x.tipo.indexOf('exec') === 0 ? K.chanceExecutivo(G, p, c, x) : K.chanceLegislativa(G, p, c, x)) : null;
           return op(x.id, esc(x.titulo), err ? esc(err) : 'Eleição em ' + U.dataLonga(x.tipo === 'eu_mep' ? G.ue.proxEleicao : c.eleicoes[x.cal]), !!err, ch != null ? '<span class="pill">pesquisa hoje: ' + U.fmt(ch * 100, 0) + '%</span>' : '');
         }).join(''); break;
+      case 'lei_vigente': {
+        var aprov = c.projetos.filter(function (b) { return b.estado === 'aprovada' && G.t - (b.fim || b.desde) <= 36; });
+        corpo = aprov.length ? aprov.map(function (b) { var al = PG.leg.alinhamento(PG.leg.polDe(b).pos, p.pos, b.revogar); var naPauta = c.corte && c.corte.pauta.some(function (x) { return x.pol === b.pol; }); return op(b.pol, esc(PG.leg.nomeProjeto(b)), 'Aprovada em ' + U.data(b.fim || b.desde) + ' · ' + (al < -0.2 ? 'contra suas ideias' : al > 0.2 ? 'você apoia' : 'neutra para você') + (naPauta ? ' · já está na corte' : ''), naPauta); }).join('') : '<p class="empty">Nenhuma lei aprovada nos últimos três anos.</p>'; break; }
+      case 'promessa': {
+        var vivas = (p.promessasPub || []).filter(function (x) { return x.estado === 'viva'; }).map(function (x) { return x.id; });
+        corpo = '<p class="small muted">A promessa rende apoio agora. Votar ou propor o contrário depois vira notícia, derruba sua credibilidade (hoje ' + Math.round(p.cred != null ? p.cred : 60) + ') e afasta os grupos que acreditaram.</p>' + PG.sis.PROMESSAS.map(function (x) { var gr = Object.keys(x.gr).map(function (g) { var gg = U.byId(PG.GRUPOS, g); return (x.gr[g] > 0 ? '+' : '−') + ' ' + gg.nome.toLowerCase(); }).join(', '); return op(x.id, '“' + esc(x.txt) + '”', esc(gr), vivas.indexOf(x.id) >= 0); }).join(''); break; }
       case 'campanha': corpo = [['comicio', 'Comício', 30], ['tv', 'Propaganda de rádio e TV', 90], ['digital', 'Campanha digital', 40], ['porta', 'Corpo a corpo', 5], ['debate', 'Debate na TV (arriscado)', 0]].map(function (x) { return op(x[0], x[1], 'Custo: ' + x[2] + ' mil', p.fundos < x[2]); }).join(''); break;
       case 'nomeacao':
         if (m.passo === 2) { titulo = 'Qual pasta?'; corpo = Object.keys(PG.AREAS).map(function (ar) { var oc = c.gov.ministros.filter(function (mm) { return mm.area === ar; })[0]; return op({ alvo: m.alvo, area: ar }, esc(PG.AREAS[ar]), oc ? 'Hoje: ' + esc(oc.nome) + ' (' + esc(U.byId(c.partidos, oc.partido).sigla) + ')' : ''); }).join(''); break; }
@@ -830,6 +891,71 @@ PG.ui = (function () {
     return h + '</section>';
   }
 
+
+  // ================= Mesa do mês: briefing → agenda → arena → fechamento =================
+  var PAPEIS_FASE = {
+    baixo: { nome: 'Baixo clero', foco: 'Sobreviver, ganhar nome e subir no partido.', acoes: ['propor', 'relatoria', 'discurso', 'redes', 'base', 'prometer', 'articular', 'emenda_local'], mec: 'Relatorias, discursos para viralizar, emendas para sua região, disputa pelo fundo partidário.' },
+    oposicao: { nome: 'Oposição e liderança', foco: 'Desgastar o governo e controlar votos.', acoes: ['obstruir', 'adi', 'cpi', 'convocar', 'impeachment_pedido', 'mocao_censura', 'bastidores', 'propor'], mec: 'Obstrução, ações no tribunal, CPIs, convocação de ministros, negociar o voto do bloco.' },
+    base: { nome: 'Base do governo', foco: 'Entregar votos ao governo em troca de espaço.', acoes: ['relatoria', 'bastidores', 'pleitear', 'propor', 'emenda_local', 'discurso'], mec: 'Relatorias dos projetos do governo, cargos, emendas e a disputa por ministérios.' },
+    ministro: { nome: 'Ministro(a)', foco: 'Entregar resultados sem ofuscar o chefe.', acoes: ['propor_area', 'decreto_area', 'entrevista_m', 'verba', 'bastidores'], mec: 'Orçamento da pasta, disputa por verba com a Fazenda, cuidado com a fritura na imprensa.' },
+    chefe: { nome: 'Chefe de governo', foco: 'Governabilidade e legado.', acoes: ['propor_gov', 'mp', 'decreto', 'orcamento', 'ministerio', 'pronunciamento', 'bastidores', 'pressionar_bc'], mec: 'Coalizão, decretos e MPs, orçamento, indicações para tribunais e Banco Central, crises nacionais e diplomacia.' },
+    intl: { nome: 'Poder internacional', foco: 'Poder indireto e pressão multilateral.', acoes: [], mec: 'Diretivas que obrigam países a mudar leis, pacotes do FMI, sanções, mediação de conflitos.' }
+  };
+  function faseCarreira(G) {
+    var p = G.jogador, c = G.paises[p.pais], t = K.tipos(p);
+    if (K.ehChefeGoverno(p, c)) return 'chefe';
+    if (t.indexOf('ministro') >= 0 || t.indexOf('min_junior') >= 0) return 'ministro';
+    if (t.some(function (x) { return x === 'org' || (x.indexOf('eu_') === 0 && x !== 'eu_mep'); })) return 'intl';
+    var gov = c.gov.coal.indexOf(p.partido) >= 0;
+    if (K.nivelMax(p) >= 3 || p.lider) return gov ? 'base' : 'oposicao';
+    return 'baixo';
+  }
+  function alertas(G) {
+    var p = G.jogador, c = G.paises[p.pais], L = [], casa = K.casaDoJogador(p);
+    // votações do mês
+    if (casa) c.projetos.forEach(function (b) {
+      if (b.estado !== 'tramitando' || b.proxVotacao !== G.t || casaBill(c, b) !== casa || b.votoJogador[b.etapa]) return;
+      var risco = (p.promessasPub || []).filter(function (x) { return x.estado === 'viva'; }).map(function (x) { return U.byId(PG.sis.PROMESSAS, x.id); }).filter(function (pr) { return pr && (pr.quebra.indexOf(b.pol) >= 0 || (pr.exige && pr.cumpre.indexOf(b.pol) >= 0)); })[0];
+      L.push({ n: risco ? 3 : 2, txt: 'Votação de "' + PG.leg.nomeProjeto(b) + '" este mês.' + (risco ? ' Cuidado: o voto pode quebrar sua promessa "' + risco.txt + '".' : ''), ir: 'plenario' });
+    });
+    c.projetos.forEach(function (b) { if (b.estado === 'tramitando' && b.com && b.com.relator === 'jogador' && !b.com.parecer) L.push({ n: 3, txt: 'Você é relator(a) de "' + PG.leg.nomeProjeto(b) + '": parecer até ' + U.dataLonga(b.com.ate) + '.', ir: 'plenario' }); });
+    c.projetos.forEach(function (b) { if (b.estado === 'tramitando' && PG.tram.podeArticular(G, p, c, b) && b.proxVotacao <= G.t + 1) { var ct = PG.tram.contagem(G, c, b); if (ct.chance < 0.5) L.push({ n: 3, txt: 'Seu articulador avisa: "' + PG.leg.nomeProjeto(b) + '" tende a perder (' + Math.round(ct.chance * 100) + '% de chance). Abra o painel de votos.', ir: 'plenario' }); } });
+    if (c.projetos.some(function (b) { return b.estado === 'sancao'; }) && K.sanciona(p, c)) L.push({ n: 3, txt: 'Há projetos esperando sua sanção ou veto.', ir: 'plenario' });
+    if (c.corte && c.corte.indicacao) L.push({ n: 3, txt: 'Vaga no(a) ' + c.def.corte + ' esperando sua indicação.', ir: 'plenario' });
+    if (c.corte) c.corte.pauta.forEach(function (a) { var b = c.projetos.filter(function (x) { return x.pol === a.pol && x.autor.tipo === 'jogador'; })[0]; if (b) L.push({ n: 2, txt: 'Sua lei "' + a.nome + '" está sendo questionada no(a) ' + c.def.corte + (a.liminar ? ' e foi suspensa por liminar' : '') + '.', ir: 'plenario' }); });
+    var nRec = (G.recados || []).filter(function (r) { return !r.resolvido; }).length;
+    if (nRec) L.push({ n: 1, txt: nRec + ' recado(s) esperando resposta nos bastidores.', ir: 'bastidores' });
+    if (c.blocos) PG.GRUPOS.forEach(function (g) { var b = c.blocos[g.id], ap = c.humor[g.id]; if (ap < 32 && b.mob > 58 && b.rad > 38) L.push({ n: 2, txt: g.nome + ': clima de protesto (apoio ' + Math.round(ap) + ', mobilização ' + Math.round(b.mob) + ').', ir: 'economia' }); });
+    if (c.mkt && c.mkt.risco > c.mkt.risco0 * 1.6 + 30) L.push({ n: 2, txt: 'Estresse no mercado: risco-país em ' + Math.round(c.mkt.risco) + ' pontos.', ir: 'economia' });
+    if (p.investigacao) L.push({ n: 3, txt: 'Investigação "' + p.investigacao.nome + '" na fase de ' + p.investigacao.fase + '.', ir: 'bastidores' });
+    if ((p.capital || 0) < 10) L.push({ n: 1, txt: 'Capital político baixo: vitórias, prestígio e promessas cumpridas o recompõem.' });
+    if ((p.cred != null ? p.cred : 60) < 35) L.push({ n: 2, txt: 'Sua credibilidade está baixa: negociações ficam mais caras e eleitores desconfiam.' });
+    var corr = PG.corrida.lista(G).filter(function (r) { return r.jog && !r.encerrada; })[0];
+    if (corr) L.push({ n: 2, txt: 'Campanha: ' + corr.titulo + ' em ' + U.dataLonga(corr.turno === 2 ? corr.t2 : corr.t) + '.', ir: 'eleicoes' });
+    return L.sort(function (a, b) { return b.n - a.n; });
+  }
+  function mesaHTML(G) {
+    var p = G.jogador, c = G.paises[p.pais], f = PAPEIS_FASE[faseCarreira(G)], A = alertas(G);
+    var capas = (G.jornal || []).filter(function (x) { return x.pais === p.pais && x.t >= G.t - 1; });
+    var vist = {}; capas = capas.filter(function (x) { if (vist[x.jornal]) return false; vist[x.jornal] = 1; return true; }).slice(0, 3);
+    var m = c.mkt, inf = PG.sis.infoMercado(c);
+    var h = '<section class="mesa"><div class="mesa-h"><div><span class="eyebrow ouro">Mesa de ' + U.MESES_LONGOS[U.mes(G.t)] + ' · ' + esc(f.nome) + '</span><h2>' + esc(f.foco) + '</h2></div>' +
+      '<ol class="fases"><li class="on">Briefing</li><li class="' + (p.pa < p.paMax ? 'on' : '') + '">Agenda ' + p.pa + '/' + p.paMax + '</li><li>Arena</li><li>Fechamento</li></ol></div>';
+    h += '<div class="mesa-grid"><div class="mesa-col"><span class="eyebrow">Capas do mês</span>' + (capas.length ? capas.map(function (x) { return '<button class="capa-mini" data-a="lerMateria" data-v="' + x.id + '"><b>' + esc(x.jornal) + '</b><span>' + esc(x.manchete) + '</span></button>'; }).join('') : '<p class="small muted">Nada relevante nos jornais.</p>') +
+      (m && inf ? '<div class="mkt-mini"><span>' + esc(inf.indice) + ' <b class="' + (m.var.bolsa >= 0 ? 'up' : 'down') + '">' + U.sinal(m.var.bolsa, 1) + '%</b></span><span>Câmbio <b>' + U.fmt(m.fx, m.fx < 10 ? 2 : 0) + '</b></span><span>Risco <b>' + Math.round(m.risco) + '</b></span><span>Governo <b>' + Math.round(c.aprov) + '%</b></span></div>' : '') + '</div>';
+    h += '<div class="mesa-col"><span class="eyebrow">Seus assessores avisam</span>' + (A.length ? '<ul class="alertas">' + A.slice(0, 6).map(function (a) { return '<li class="n' + a.n + '">' + esc(a.txt) + (a.ir ? ' <button class="link" data-a="aba" data-v="' + a.ir + '">ver</button>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="small muted">Mês calmo. Bom momento para tomar a iniciativa.</p>') + '</div></div>';
+    h += '<p class="tiny muted">O que muda neste cargo: ' + esc(f.mec) + '</p></section>';
+    return h;
+  }
+  // telas que o cargo ainda não destrava
+  function abaLiberada(G, id) {
+    var p = G.jogador, c = G.paises[p.pais];
+    if (UI.verTudo || (function () { try { return localStorage.getItem('pg_ver_tudo') === '1'; } catch (e) { return false; } })()) return true;
+    if (id === 'economia' || id === 'mundo') return K.nivelMax(p) >= 3 || K.ehChefeGoverno(p, c) || K.temTipo(p, 'ministro') || p.lider;
+    return true;
+  }
+  var MOTIVO_BLOQUEIO = { economia: 'Destrava quando você chegar a deputado federal, ministro(a) ou líder do partido. Até lá, seu gabinete não acompanha o painel econômico nacional.', mundo: 'Destrava com cargo nacional: deputado(a) federal, senador(a), ministro(a) ou líder do partido.' };
+
   // ================= Ícones (traço único, herdam a cor do texto) =================
   var ICONES = {
     gabinete: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
@@ -870,9 +996,10 @@ PG.ui = (function () {
 
   function telaJogo() {
     var G = PG.G, p = G.jogador, c = G.paises[p.pais], pa = U.byId(c.partidos, p.partido), b = badges(G);
+    if (!abaLiberada(G, UI.aba)) UI.aba = 'gabinete';
     var h = '<div class="app">';
     h += '<aside class="side"><div class="marca-mini">Mandato<span>' + c.def.bandeira + '</span></div>' + ficha(G) +
-      '<nav class="nav-v" aria-label="Seções">' + ABAS.map(function (a) { return navBtn(a[0], b, 'nav-i'); }).join('') + '</nav>' +
+      '<nav class="nav-v" aria-label="Seções">' + ABAS.filter(function (a) { return abaLiberada(G, a[0]); }).map(function (a) { return navBtn(a[0], b, 'nav-i'); }).join('') + '</nav>' +
       '<div class="side-foot"><button class="btn sm" data-a="salvar">Salvar</button><button class="btn sm" data-a="exportar">Exportar</button><button class="btn sm ghost" data-a="tema">Tema</button><button class="btn sm ghost" data-a="novo">Novo jogo</button></div></aside>';
     h += '<div class="main"><header class="topbar">' +
       '<button class="quem" data-a="ficha" aria-label="Abrir sua ficha">' + avatar(p.nome, pa.cor) + '<span class="quem-t"><b>' + esc(p.nome) + '</b><span>' + esc(K.tituloAtual(p).split(' · ')[0]) + '</span></span></button>' +
@@ -881,7 +1008,7 @@ PG.ui = (function () {
       '<span class="agenda-top" title="Pontos de agenda do mês"><span class="agenda-dots">' + Array.apply(null, Array(p.paMax)).map(function (_, i) { return '<i class="' + (i < p.pa ? 'on' : '') + '"></i>'; }).join('') + '</span><span class="agenda-txt">agenda</span></span>' +
       '<button class="btn sm ghost ia-top' + (PG.ia.pronto() ? ' on' : '') + '" data-a="ia" title="Configurar a IA">' + ico('ia') + '<span>' + (PG.ia.pronto() ? 'IA ligada' : 'IA desligada') + '</span></button>' +
       '<button class="btn primary encerrar" data-a="encerrar">Encerrar mês' + ico('seta') + '</button></header>';
-    h += '<div class="mstats" aria-label="Seus números"><span class="chip-s data-chip"><small>' + c.def.bandeira + '</small><b>' + U.MESES[U.mes(G.t)] + ' ' + U.ano(G.t) + '</b></span>' + chipStat('Popularidade', p.pop, p.pop < 30 ? 'bad' : p.pop > 60 ? 'good' : '') + chipStat('Notoriedade', p.fama) + chipStat('Prestígio', p.prest) + chipStat('Reputação', p.rep, p.rep < 35 ? 'bad' : '') + chipStat('Partido', p.partidoRel, p.partidoRel < 25 ? 'bad' : '') +
+    h += '<div class="mstats" aria-label="Seus números"><span class="chip-s data-chip"><small>' + c.def.bandeira + '</small><b>' + U.MESES[U.mes(G.t)] + ' ' + U.ano(G.t) + '</b></span>' + chipStat('Popularidade', p.pop, p.pop < 30 ? 'bad' : p.pop > 60 ? 'good' : '') + chipStat('Notoriedade', p.fama) + chipStat('Prestígio', p.prest) + chipStat('Reputação', p.rep, p.rep < 35 ? 'bad' : '') + chipStat('Capital', p.capital || 0, (p.capital || 0) < 15 ? 'bad' : '') + chipStat('Credibilidade', p.cred != null ? p.cred : 60, (p.cred || 60) < 40 ? 'bad' : '') + chipStat('Partido', p.partidoRel, p.partidoRel < 25 ? 'bad' : '') +
       '<span class="chip-s"><small>Fundos</small><b>' + moeda(c) + ' ' + U.fmt(p.fundos) + ' mil</b></span><span class="chip-s"><small>Agenda</small><b>' + p.pa + '/' + p.paMax + '</b></span></div>';
     h += '<main class="content aba-' + UI.aba + '">' + ({ gabinete: abaGabinete, plenario: abaPlenario, economia: abaEconomia, mundo: abaMundo, carreira: abaCarreira, noticias: abaImprensa, bastidores: abaBastidores, imprensa: abaImprensa, eleicoes: abaEleicoes, ajustes: abaAjustes, enciclopedia: abaEnciclopedia }[UI.aba] || abaGabinete)(G) + '</main>';
     h += '</div></div>';
@@ -897,7 +1024,7 @@ PG.ui = (function () {
   function modalMais(G) {
     var outras = ['economia', 'mundo', 'carreira', 'enciclopedia', 'ajustes'];
     return '<div class="modal-bg sheet-bg" data-a="fechar-fundo"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="Mais seções"><div class="sheet-grab"></div><div class="mais-grid">' +
-      outras.map(function (id) { return '<button class="mais-i" data-a="aba" data-v="' + id + '" aria-current="' + (UI.aba === id ? 'page' : 'false') + '">' + ico(id) + '<span>' + ROTULO[id] + '</span></button>'; }).join('') +
+      outras.map(function (id) { var ok = abaLiberada(G, id); return '<button class="mais-i' + (ok ? '' : ' trancada') + '" data-a="' + (ok ? 'aba' : 'bloqueada') + '" data-v="' + id + '" aria-current="' + (UI.aba === id ? 'page' : 'false') + '">' + ico(id) + '<span>' + ROTULO[id] + (ok ? '' : ' 🔒') + '</span></button>'; }).join('') +
       '<button class="mais-i" data-a="ia">' + ico('ia') + '<span>IA: ' + (PG.ia.pronto() ? 'ligada' : 'desligada') + '</span></button></div>' +
       '<div class="mais-acoes"><button class="btn" data-a="salvar">' + ico('salvar') + 'Salvar</button><button class="btn" data-a="exportar">' + ico('exportar') + 'Exportar</button><button class="btn" data-a="tema">' + ico('tema') + 'Tema</button><button class="btn ghost" data-a="novo">' + ico('novo') + 'Novo jogo</button></div></div></div>';
   }
@@ -1112,6 +1239,10 @@ PG.ui = (function () {
       case 'apRever': apuracaoAbrir(G, [v], null); render(); return true;
       case 'ficha': UI.modal = { tipo: 'ficha' }; render(); return true;
       case 'dossie': UI.modal = { tipo: 'dossie', id: v }; render(); return true;
+      case 'indicarJuiz': { var ri = PG.jud.indicar(G, +v); toast(ri.erro || ri.msg, !!ri.erro); PG.jogo.salvar(G); render(); return true; }
+      case 'bloqueada': toast(MOTIVO_BLOQUEIO[v] || 'Ainda não disponível no seu cargo.', true); return true;
+      case 'parecer': { var rp = PG.tram.parecerJogador(G, el.dataset.id, v); toast(rp.erro || rp.msg, !!rp.erro); PG.jogo.salvar(G); render(); return true; }
+      case 'tatica': { UI.painelAberto = el.dataset.id; var rt = PG.tram.executar(G, el.dataset.id, v); toast(rt.erro || rt.msg, !!rt.erro); PG.jogo.salvar(G); render(); return true; }
       case 'deckPular': UI.deckI = (UI.deckI || 0) + 1; render(); return true;
       case 'deckLer': UI.deckI = (UI.deckI || 0) + 1; UI.modal = { tipo: 'materia', id: v }; render(); return true;
       case 'deckReiniciar': UI.deckI = 0; render(); return true;
@@ -1348,6 +1479,7 @@ PG.ui = (function () {
   function abaAjustes(G) {
     var h = '<h2>Ajustes</h2><section class="card"><h3>Inteligência artificial</h3>' + camposIA() + '</section>';
     h += '<section class="card"><h3>Jogo</h3><div class="row"><button class="btn" data-a="salvar">Salvar agora</button><button class="btn" data-a="exportar">Exportar ou importar carreira</button><button class="btn" data-a="tema">Alternar tema claro/escuro</button><button class="btn bad" data-a="novo">Começar nova carreira</button></div><p class="small muted">O jogo salva sozinho a cada mês, neste aparelho.</p></section>';
+    h += '<section class="card"><h3>Telas</h3><label class="chk grande"><input type="checkbox" id="opt-tudo"' + (abaLiberada(G, 'economia') && (function () { try { return localStorage.getItem('pg_ver_tudo') === '1'; } catch (e) { return false; } })() ? ' checked' : '') + '> Mostrar todas as telas desde o início (modo veterano)</label><p class="small muted">Normalmente, painéis como Economia e Mundo destravam quando o seu cargo passa a cuidar deles.</p></section>';
     h += '<section class="card"><h3>Eleições</h3><label class="chk grande"><input type="checkbox" id="opt-apuracao"' + (verApuracao() ? ' checked' : '') + '> Assistir à apuração na noite de cada eleição</label><p class="small muted">Desligado, o resultado aparece direto no resumo do mês. Dá para rever qualquer apuração na aba Eleições.</p></section>';
     h += '<section class="card"><h3>Sobre os políticos</h3><p class="small">O jogo começa com políticos reais nos cargos que ocupavam em 2025 (o que mudou em 2026 é simulado). Eles envelhecem, se aposentam e são substituídos por personagens fictícios. Por respeito a pessoas reais, o jogo nunca lhes atribui crimes, propinas, delações, escândalos ou impeachment inventados: isso só acontece com personagens fictícios. Partidos, jornais, instituições e leis são reais.</p></section>';
     return h;
@@ -1382,7 +1514,7 @@ PG.ui = (function () {
     var corpo = '<div class="row">' + (pa ? chipPartido(pa) : '') + (n.real ? '<span class="pill accent">pessoa real</span>' : '<span class="pill">personagem fictício</span>') + '<span class="pill">' + PG.elenco.idade(G, n) + ' anos</span><span class="pill">move ~' + n.influencia + ' votos</span>' + relPill(n.rel) + '</div>' +
       '<div class="stack"><b class="small">Funções</b>' + funcoes.filter(function (x, i, a) { return x && a.indexOf(x) === i; }).map(function (x) { return '<span class="small">• ' + esc(x) + '</span>'; }).join('') + '</div>' +
       '<p class="small"><b>O que o cargo permite:</b> ' + esc(PG.FUNCOES[papel] || PG.FUNCOES.figura) + '</p>' +
-      (n.real ? '' : '<p class="small muted">Perfil: ganância ' + Math.round(n.ganancia * 100) + '% · lealdade ' + Math.round(n.lealdade * 100) + '% · ambição ' + Math.round(n.ambicao * 100) + '%</p>') +
+      (function () { PG.sis.completaNpc(n); var e = function (v, k) { return PG.sis.estima(G, v, n.id + k); }; return '<div class="tracos"><span>Ambição <b>' + e(n.ambicao, 'a') + '</b></span><span>Lealdade <b>' + e(n.lealdade, 'l') + '</b></span><span>Competência <b>' + e(n.competencia, 'c') + '</b></span><span>Escrúpulos <b>' + (n.real ? 'alta' : e(n.escrupulos, 'e')) + '</b></span></div><p class="tiny muted">Estimativas do seu gabinete. Quanto melhor sua equipe, mais confiável a leitura.</p>'; })() +
       '<p class="small muted">Aposentadoria: a chance cresce depois dos 70 anos; quem sai é substituído por um sucessor do mesmo partido.</p>' +
       '<div class="stack"><b class="small">O que ele(a) lembra de você</b>' + (n.memoria.length ? n.memoria.map(function (x) { return '<span class="small">' + U.data(x.t) + ' · ' + esc(x.txt) + '</span>'; }).join('') : '<span class="small muted">Nada ainda.</span>') + '</div>';
     return modalBase(n.nome, esc(n.cargo), corpo, '<button class="btn" data-a="conversa" data-v="' + n.id + '">Conversar</button><button class="btn primary" data-a="negociar" data-v="' + n.id + '">Negociar</button>');
@@ -1579,6 +1711,7 @@ PG.ui = (function () {
     if (e.target.id === 'eco-pais') { UI.ecoPais = e.target.value; render(); }
     if (e.target.id === 'imp-pais') { UI.impPais = e.target.value; render(); }
     if (e.target.id === 'dossie-pais') { UI.dossie = e.target.value; if (UI.modal && UI.modal.tipo === 'dossie') UI.modal.id = e.target.value; render(); }
+    if (e.target.id === 'opt-tudo') { try { localStorage.setItem('pg_ver_tudo', e.target.checked ? '1' : '0'); } catch (err) { /* ok */ } render(); }
     if (e.target.id === 'opt-apuracao') { try { localStorage.setItem('pg_ver_apuracao', e.target.checked ? '1' : '0'); } catch (err) { /* sem armazenamento */ } toast(e.target.checked ? 'Você vai assistir às apurações.' : 'Resultados direto no resumo do mês.'); }
   }
   var buscaTimer;

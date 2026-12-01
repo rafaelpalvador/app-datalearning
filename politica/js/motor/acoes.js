@@ -55,6 +55,20 @@ PG.acoes = (function () {
       quem: function () { return true; },
       exec: function (G, p, novo) { return K().trocaPartido(G, p, novo, false); } },
     // ===== Candidaturas e nomeações =====
+    { id: 'adi', grupo: 'Mandato legislativo', nome: 'Questionar uma lei no tribunal', pa: 1, arg: 'lei_vigente', desc: 'Seu partido entra com ação contra uma lei aprovada recentemente. Pode haver liminar; o plenário da corte decide em meses.',
+      quem: function (G, p) { return T(p, ['leg_nac', 'leg_sup']) && (p.capital || 0) >= 5; },
+      exec: function (G, p, polId) {
+        var c = pais(G), b = (c.projetos || []).filter(function (x) { return x.pol === polId && x.estado === 'aprovada'; }).slice(-1)[0];
+        if (!b) return { erro: 'Lei não encontrada.' };
+        PG.jud.iniciar(G, c);
+        var a = PG.jud.questionar(G, c, b, 'jogador');
+        if (!a) return { erro: 'Já existe ação contra essa lei na corte.' };
+        p.capital -= 5; p.fama += 2; K().limites(p);
+        return 'Ação protocolada. Julgamento previsto para ' + U.dataLonga(a.julgarEm) + (a.liminar ? '. ' + a.liminar + ' já concedeu liminar suspendendo a lei!' : '.');
+      } },
+    { id: 'prometer', grupo: 'Imagem pública', nome: 'Fazer uma promessa pública', pa: 1, arg: 'promessa', desc: 'Compromisso que rende votos e apoio de grupos agora. Fica registrado: fazer o contrário depois custa caro em credibilidade.',
+      quem: function (G, p) { return !p.aposentado; },
+      exec: function (G, p, id) { var r = PG.sis.prometer(G, id); return r.erro ? { erro: r.erro } : r.msg; } },
     { id: 'candidatar', grupo: 'Carreira', nome: 'Registrar candidatura', pa: 1, arg: 'cargo_eletivo', desc: 'O partido precisa escolher você na convenção. O registro abre 14 meses antes da eleição.',
       quem: function (G, p) { return !p.candidatura && !p.aposentado; },
       exec: function (G, p, cargo) { var r = K().candidatar(G, p, cargo); return r.erro ? { erro: r.erro } : r.msg; } },
@@ -101,6 +115,13 @@ PG.acoes = (function () {
       exec: function (G, p, billId) {
         var c = pais(G), b = U.byId(c.projetos, billId);
         if (!b || b.estado !== 'tramitando') return { erro: 'Projeto indisponível.' };
+        if (b.com && !b.com.parecer) {
+          if (b.com.relator === 'jogador') return { erro: 'Você já é o(a) relator(a) deste projeto.' };
+          var ch0 = U.clamp(p.prest / 100 + p.partidoRel / 200 + (p.capital || 0) / 200, 0.1, 0.9);
+          if (U.rand() > ch0) return 'A presidência da ' + b.com.nome + ' manteve outro relator.';
+          b.com.relator = 'jogador'; b.com.ate = Math.max(b.com.ate, G.t); p.prest += 2; p.fama += 2; K().limites(p);
+          return 'Você é o(a) relator(a) na ' + b.com.nome + '. Dê o parecer no Plenário até ' + U.dataLonga(b.com.ate) + '.';
+        }
         if (b.relator) return { erro: 'Esse projeto já tem relator: ' + b.relator + '.' };
         var ch = U.clamp(p.prest / 100 + p.partidoRel / 200, 0.1, 0.9);
         if (U.rand() > ch) return 'A presidência da comissão escolheu outro relator.';

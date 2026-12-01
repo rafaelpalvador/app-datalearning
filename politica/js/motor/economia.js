@@ -14,7 +14,7 @@ PG.eco = (function () {
     function soma(ef, k) { for (var x in e) if (ef[x]) e[x] += ef[x] * k; }
     for (var id in c.leis) {
       var L = c.leis[id]; if (c.iniciais[id]) continue;
-      if (POL[id]) soma(POL[id].ef, fase(L.desde, G.t) * (L.peso == null ? 1 : L.peso));
+      if (POL[id] && !L.suspensa) soma(POL[id].ef, fase(L.desde, G.t) * (L.peso == null ? 1 : L.peso));
     }
     for (var j = 0; j < c.iniciaisList.length; j++) {
       var idI = c.iniciaisList[j];

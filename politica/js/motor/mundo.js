@@ -187,6 +187,7 @@ PG.mundo = (function () {
   }
 
   function revisaoJudicial(G, c, bill) {
+    if (PG.jud) { PG.jud.aposLei(G, c, bill); return; }
     var pol = PG.leg.polDe(bill);
     var controverso = bill.apoioPublico < 42 || (pol.pos.a || 0) > 40 || (bill.pec === false && pol.pec && pol.pec.indexOf(c.id) >= 0);
     if (controverso && !bill.revogar && U.chance(0.08)) {
