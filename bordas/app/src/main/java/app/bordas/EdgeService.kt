@@ -17,6 +17,7 @@ import android.view.Display
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 
 /**
@@ -34,6 +35,9 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
     private val main = Handler(Looper.getMainLooper())
     private val refreshTask = Runnable { refresh() }
     private var connected = false
+    /** app em primeiro plano (para pausar nos apps escolhidos) */
+    private var foregroundPkg: String? = null
+    private var imePkgs: Set<String> = emptySet()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -41,11 +45,24 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
         prefs = Prefs(this)
         runner = ActionRunner(this)
         prefs.sp.registerOnSharedPreferenceChangeListener(this)
+        imePkgs = runCatching {
+            getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
+        }.getOrDefault(emptySet())
         connected = true
         refresh()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!connected || event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
+        // ignora o próprio app, a barra do sistema e o teclado (não são "o app aberto")
+        if (pkg == packageName || pkg == "com.android.systemui" || pkg in imePkgs) return
+        val old = foregroundPkg
+        if (pkg == old) return
+        foregroundPkg = pkg
+        val excluded = prefs.config().excluded
+        if (old in excluded || pkg in excluded) scheduleRefresh()
+    }
     override fun onInterrupt() = Unit
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -88,8 +105,10 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
         val cfg = prefs.config()
         val (w, h) = screenSize()
         val landscape = w > h
+        val fg = foregroundPkg
+        val pausedHere = fg != null && fg in cfg.excluded
         for (side in Side.entries) {
-            val want = cfg.enabled && cfg.sideOn(side) && (!landscape || cfg.landscape)
+            val want = cfg.enabled && !pausedHere && cfg.sideOn(side) && (!landscape || cfg.landscape)
             val view = handles[side]
             if (!want) {
                 if (view != null) {
@@ -206,7 +225,14 @@ class EdgeService : AccessibilityService(), SharedPreferences.OnSharedPreference
 
     private fun onGesture(side: Side, gesture: Gesture) {
         val action = prefs.action(side, gesture)
-        if (prefs.config().showToast) {
+        val cfg = prefs.config()
+        if (cfg.dryRun) {
+            if (!cfg.showFeedback || cfg.showToast) {
+                Toast.makeText(this, "Teste: ${gesture.label} → ${action.label}", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        if (cfg.showToast) {
             Toast.makeText(this, "${gesture.arrow(side)} ${gesture.label}: ${action.label}", Toast.LENGTH_SHORT).show()
         }
         val ok = runner.run(action)

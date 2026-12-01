@@ -27,6 +27,13 @@ assistente de voz, **escanear QR code**, **abrir qualquer app**, **abrir uma tel
 Posição vertical, altura e largura da alça, distância mínima do gesto, distância do gesto longo, visibilidade da alça
 (0% = transparente), ondulação com setinha saindo da borda (estilo do voltar do Android) e o nome da ação, vibração, mostrar o nome do gesto (para aprender) e funcionar ou não na horizontal.
 
+## Outros recursos
+
+- **Pausar em apps**: escolha apps (jogos, por exemplo) em que as alças somem sozinhas.
+- **Bloco nas configurações rápidas** ("Gestos de borda") para pausar e ligar sem abrir o app.
+- **Modo de teste**: faça os gestos dentro do app e veja qual ação seria executada, sem executar.
+- **Restaurar padrão** de todas as ações e ajustes.
+
 ## Instalação
 
 1. Baixe `Bordas-<versão>-android.apk` em *Releases* (tag `bordas-v...`) ou em *Actions → Build Bordas → Artifacts*.

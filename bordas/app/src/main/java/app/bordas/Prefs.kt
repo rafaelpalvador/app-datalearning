@@ -25,6 +25,10 @@ data class Config(
     val haptic: Boolean = true,
     val showToast: Boolean = false,
     val landscape: Boolean = false,
+    /** modo de teste: mostra o gesto mas não executa a ação */
+    val dryRun: Boolean = false,
+    /** apps em que os gestos ficam pausados */
+    val excluded: Set<String> = emptySet(),
 ) {
     fun sideOn(side: Side) = if (side == Side.LEFT) leftOn else rightOn
 }
@@ -50,6 +54,8 @@ class Prefs(context: Context) {
             haptic = sp.getBoolean("haptic", d.haptic),
             showToast = sp.getBoolean("show_toast", d.showToast),
             landscape = sp.getBoolean("landscape", d.landscape),
+            dryRun = sp.getBoolean("dry_run", d.dryRun),
+            excluded = sp.getStringSet("excluded", null)?.toSet() ?: d.excluded,
         )
     }
 
@@ -69,7 +75,14 @@ class Prefs(context: Context) {
             .putBoolean("haptic", c.haptic)
             .putBoolean("show_toast", c.showToast)
             .putBoolean("landscape", c.landscape)
+            .putBoolean("dry_run", c.dryRun)
+            .putStringSet("excluded", c.excluded)
             .apply()
+    }
+
+    /** Volta tudo ao padrão (ações e ajustes). */
+    fun reset() {
+        sp.edit().clear().apply()
     }
 
     fun action(side: Side, g: Gesture): Action =
