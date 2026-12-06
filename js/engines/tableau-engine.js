@@ -42,7 +42,9 @@ function tokenize(src) {
     if (c === '#') {
       const j = s.indexOf('#', i + 1);
       if (j < 0) erro('Data literal sem o # de fechamento, como #2025-01-31#.');
-      t.push({ k: 'date', v: parseData(s.slice(i + 1, j).trim()), pos: i }); i = j + 1; continue;
+      const dt = parseData(s.slice(i + 1, j).trim());
+      if (!dt || Number.isNaN(dt.getTime())) erro(`Data inválida: "#${s.slice(i + 1, j)}#". Use #AAAA-MM-DD#, como #2025-01-31#.`);
+      t.push({ k: 'date', v: dt, pos: i }); i = j + 1; continue;
     }
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(s[i + 1]))) {
       const m = s.slice(i).match(/^\d*\.?\d+(?:[eE][+-]?\d+)?/);
@@ -319,6 +321,7 @@ function agregar(fn, vals, extra) {
 
 // ─────────────────────────────── avaliação
 const num = (v, fn) => { if (nulo(v)) return null; if (typeof v === 'boolean') return v ? 1 : 0; if (!isNum(v)) erro(`${fn} espera um número.`); return v; };
+const data = (v, fn) => { if (nulo(v)) return null; if (!isDate(v) || Number.isNaN(v.getTime())) erro(`${fn} espera uma data.`); return v; };
 const txt = (v) => (nulo(v) ? null : isDate(v) ? fmtData(v) : String(v));
 
 function aplicarFuncao(fn, a, args) {
@@ -329,17 +332,17 @@ function aplicarFuncao(fn, a, args) {
     case 'IFNULL': return nulo(a[0]) ? a[1] : a[0];
     case 'ISNULL': return nulo(a[0]);
     // números
-    case 'ABS': return a[0] === null ? null : Math.abs(num(a[0], fn));
+    case 'ABS': return nulo(a[0]) ? null : Math.abs(num(a[0], fn));
     case 'ROUND': { if (nulo(a[0])) return null; const d = a[1] ?? 0; const f = 10 ** d; return Math.round(num(a[0], fn) * f + Math.sign(a[0]) * 1e-9) / f; }
     case 'CEILING': return nulo(a[0]) ? null : Math.ceil(num(a[0], fn));
     case 'FLOOR': return nulo(a[0]) ? null : Math.floor(num(a[0], fn));
     case 'SQRT': return nulo(a[0]) ? null : Math.sqrt(num(a[0], fn));
-    case 'POWER': return nulo(a[0]) ? null : num(a[0], fn) ** num(a[1], fn);
+    case 'POWER': return nulo(a[0]) || nulo(a[1]) ? null : num(a[0], fn) ** num(a[1], fn);
     case 'EXP': return nulo(a[0]) ? null : Math.exp(num(a[0], fn));
     case 'LN': return nulo(a[0]) || a[0] <= 0 ? null : Math.log(num(a[0], fn));
     case 'LOG': return nulo(a[0]) || a[0] <= 0 ? null : Math.log(num(a[0], fn)) / Math.log(a[1] ?? 10);
     case 'SIGN': return nulo(a[0]) ? null : Math.sign(num(a[0], fn));
-    case 'DIV': return nulo(a[0]) || nulo(a[1]) || a[1] === 0 ? null : Math.trunc(a[0] / a[1]);
+    case 'DIV': return nulo(a[0]) || nulo(a[1]) || a[1] === 0 ? null : Math.trunc(num(a[0], fn) / num(a[1], fn));
     case 'MIN': return nulo(a[0]) || nulo(a[1]) ? null : (comparar(a[0], a[1]) <= 0 ? a[0] : a[1]);
     case 'MAX': return nulo(a[0]) || nulo(a[1]) ? null : (comparar(a[0], a[1]) >= 0 ? a[0] : a[1]);
     // conversões
@@ -347,7 +350,7 @@ function aplicarFuncao(fn, a, args) {
     case 'INT': return nulo(a[0]) ? null : Math.trunc(typeof a[0] === 'string' ? Number(a[0].replace(',', '.')) : num(a[0], fn));
     case 'FLOAT': return nulo(a[0]) ? null : (typeof a[0] === 'string' ? Number(a[0].replace(',', '.')) : num(a[0], fn));
     case 'DATE': return nulo(a[0]) ? null : isDate(a[0]) ? truncData('day', a[0]) : parseData(a[0]);
-    case 'MAKEDATE': return nulo(a[0]) ? null : new Date(Date.UTC(a[0], a[1] - 1, a[2]));
+    case 'MAKEDATE': return nulo(a[0]) || nulo(a[1]) || nulo(a[2]) ? null : new Date(Date.UTC(num(a[0], fn), num(a[1], fn) - 1, num(a[2], fn)));
     // texto
     case 'LEN': return nulo(a[0]) ? null : txt(a[0]).length;
     case 'UPPER': return nulo(a[0]) ? null : txt(a[0]).toUpperCase();
@@ -355,36 +358,37 @@ function aplicarFuncao(fn, a, args) {
     case 'TRIM': return nulo(a[0]) ? null : txt(a[0]).trim();
     case 'LTRIM': return nulo(a[0]) ? null : txt(a[0]).replace(/^\s+/, '');
     case 'RTRIM': return nulo(a[0]) ? null : txt(a[0]).replace(/\s+$/, '');
-    case 'LEFT': return nulo(a[0]) ? null : txt(a[0]).slice(0, Math.max(0, a[1]));
-    case 'RIGHT': return nulo(a[0]) ? null : (a[1] <= 0 ? '' : txt(a[0]).slice(-a[1]));
-    case 'MID': { if (nulo(a[0])) return null; const s = txt(a[0]); const ini = Math.max(0, a[1] - 1); return a.length > 2 ? s.substr(ini, a[2]) : s.slice(ini); }
-    case 'CONTAINS': return nulo(a[0]) ? null : txt(a[0]).includes(txt(a[1]));
-    case 'STARTSWITH': return nulo(a[0]) ? null : txt(a[0]).startsWith(txt(a[1]));
-    case 'ENDSWITH': return nulo(a[0]) ? null : txt(a[0]).endsWith(txt(a[1]));
-    case 'FIND': return nulo(a[0]) ? null : txt(a[0]).indexOf(txt(a[1])) + 1;
-    case 'REPLACE': return nulo(a[0]) ? null : txt(a[0]).split(txt(a[1])).join(txt(a[2]));
+    case 'LEFT': return nulo(a[0]) || nulo(a[1]) ? null : txt(a[0]).slice(0, Math.max(0, num(a[1], fn)));
+    case 'RIGHT': return nulo(a[0]) || nulo(a[1]) ? null : (num(a[1], fn) <= 0 ? '' : txt(a[0]).slice(-num(a[1], fn)));
+    case 'MID': { if (nulo(a[0]) || nulo(a[1])) return null; const s = txt(a[0]); const ini = Math.max(0, num(a[1], fn) - 1); return a.length > 2 ? (nulo(a[2]) ? null : s.slice(ini, ini + Math.max(0, num(a[2], fn)))) : s.slice(ini); }
+    case 'CONTAINS': return nulo(a[0]) || nulo(a[1]) ? null : txt(a[0]).includes(txt(a[1]));
+    case 'STARTSWITH': return nulo(a[0]) || nulo(a[1]) ? null : txt(a[0]).startsWith(txt(a[1]));
+    case 'ENDSWITH': return nulo(a[0]) || nulo(a[1]) ? null : txt(a[0]).endsWith(txt(a[1]));
+    case 'FIND': return nulo(a[0]) || nulo(a[1]) ? null : txt(a[0]).indexOf(txt(a[1])) + 1;
+    case 'REPLACE': return nulo(a[0]) || nulo(a[1]) || nulo(a[2]) ? null : txt(a[0]).split(txt(a[1])).join(txt(a[2]));
     case 'SPLIT': {
-      if (nulo(a[0])) return null;
-      const partes = txt(a[0]).split(txt(a[1])); const n = a[2];
+      if (nulo(a[0]) || nulo(a[1]) || nulo(a[2])) return null;
+      const partes = txt(a[0]).split(txt(a[1])); const n = num(a[2], fn);
       const p = n > 0 ? partes[n - 1] : partes[partes.length + n];
       return p === undefined ? '' : p;
     }
     // datas
-    case 'YEAR': return nulo(a[0]) ? null : a[0].getUTCFullYear();
-    case 'QUARTER': return nulo(a[0]) ? null : parteData('quarter', a[0]);
-    case 'MONTH': return nulo(a[0]) ? null : a[0].getUTCMonth() + 1;
-    case 'DAY': return nulo(a[0]) ? null : a[0].getUTCDate();
-    case 'DATEPART': return nulo(a[1]) ? null : parteData(a[0], a[1]);
+    case 'YEAR': return nulo(a[0]) ? null : data(a[0], fn).getUTCFullYear();
+    case 'QUARTER': return nulo(a[0]) ? null : parteData('quarter', data(a[0], fn));
+    case 'MONTH': return nulo(a[0]) ? null : data(a[0], fn).getUTCMonth() + 1;
+    case 'DAY': return nulo(a[0]) ? null : data(a[0], fn).getUTCDate();
+    case 'DATEPART': return nulo(a[0]) || nulo(a[1]) ? null : parteData(a[0], data(a[1], fn));
     case 'DATENAME': {
-      if (nulo(a[1])) return null;
+      if (nulo(a[0]) || nulo(a[1])) return null;
+      const dt = data(a[1], fn);
       const p = String(a[0]).toLowerCase();
-      if (p === 'month') return MESES[a[1].getUTCMonth()];
-      if (p === 'weekday') return DIAS_SEMANA[a[1].getUTCDay()];
-      return String(parteData(p, a[1]));
+      if (p === 'month') return MESES[dt.getUTCMonth()];
+      if (p === 'weekday') return DIAS_SEMANA[dt.getUTCDay()];
+      return String(parteData(p, dt));
     }
-    case 'DATETRUNC': return nulo(a[1]) ? null : truncData(a[0], a[1]);
-    case 'DATEADD': return nulo(a[2]) ? null : somaData(a[0], a[1], a[2]);
-    case 'DATEDIFF': return nulo(a[1]) || nulo(a[2]) ? null : difData(a[0], a[1], a[2]);
+    case 'DATETRUNC': return nulo(a[0]) || nulo(a[1]) ? null : truncData(a[0], data(a[1], fn));
+    case 'DATEADD': return nulo(a[0]) || nulo(a[1]) || nulo(a[2]) ? null : somaData(a[0], num(a[1], fn), data(a[2], fn));
+    case 'DATEDIFF': return nulo(a[0]) || nulo(a[1]) || nulo(a[2]) ? null : difData(a[0], data(a[1], fn), data(a[2], fn));
     case 'TODAY': return HOJE;
     // trigonometria (gráficos radiais, Sankey, distâncias)
     case 'PI': return Math.PI;
@@ -462,6 +466,8 @@ function avaliar(n, ctx, env) {
 function chamar(n, ctx, env) {
   if (isAggCall(n)) {
     if (ctx.tipo === 'linha') erro(`${n.fn} é uma agregação e não pode ser usada num cálculo de nível de linha aqui.`);
+    if (!n.args.length) erro(`${n.fn}() precisa de pelo menos um argumento.`);
+    if (n.fn === 'PERCENTILE' && n.args.length < 2) erro('PERCENTILE([Campo], p) precisa do campo e do percentil (entre 0 e 1).');
     const vals = ctx.rows.map((row) => avaliar(n.args[0], { tipo: 'linha', row }, env));
     const extra = n.fn === 'PERCENTILE' ? avaliar(n.args[1], ctx, env) : undefined;
     return agregar(n.fn, vals, extra);
@@ -469,7 +475,10 @@ function chamar(n, ctx, env) {
   if (TABLE.has(n.fn)) return calcTabela(n, ctx, env);
   if (n.fn === 'USERNAME') return env.usuario.login;
   if (n.fn === 'FULLNAME') return env.usuario.nome;
-  if (n.fn === 'ISMEMBEROF') return env.usuario.grupos.includes(avaliar(n.args[0], ctx, env));
+  if (n.fn === 'ISMEMBEROF') {
+    if (!n.args.length) erro('ISMEMBEROF("grupo") precisa do nome do grupo.');
+    return env.usuario.grupos.includes(avaliar(n.args[0], ctx, env));
+  }
   const a = n.args.map((x) => avaliar(x, ctx, env));
   return aplicarFuncao(n.fn, a, n.args);
 }
@@ -478,7 +487,10 @@ function calcTabela(n, ctx, env) {
   if (ctx.tipo !== 'marca' || !ctx.part) erro(`${n.fn} é um cálculo de tabela: só funciona numa visualização (com dimensões nas prateleiras).`);
   const { part, idx } = ctx;
   const N = part.length;
-  const val = (j) => avaliar(n.args[0], { tipo: 'marca', rows: part[j].rows, part, idx: j }, env);
+  const val = (j) => {
+    if (!n.args.length) erro(`${n.fn}() precisa de uma expressão agregada como argumento.`);
+    return avaliar(n.args[0], { tipo: 'marca', rows: part[j].rows, part, idx: j }, env);
+  };
   const arg = (k, padrao) => (n.args[k] ? avaliar(n.args[k], ctx, env) : padrao);
   switch (n.fn) {
     case 'INDEX': return idx + 1;
@@ -486,7 +498,10 @@ function calcTabela(n, ctx, env) {
     case 'FIRST': return -idx;
     case 'LAST': return N - 1 - idx;
     case 'LOOKUP': { const j = idx + (arg(1, 0) || 0); return j < 0 || j >= N ? null : val(j); }
-    case 'TOTAL': return avaliar(n.args[0], { tipo: 'marca', rows: part.flatMap((m) => m.rows), part, idx }, env);
+    case 'TOTAL': {
+      if (!n.args.length) erro('TOTAL() precisa de uma expressão agregada como argumento.');
+      return avaliar(n.args[0], { tipo: 'marca', rows: part.flatMap((m) => m.rows), part, idx }, env);
+    }
     case 'RUNNING_SUM': case 'RUNNING_AVG': case 'RUNNING_MIN': case 'RUNNING_MAX': case 'RUNNING_COUNT': {
       const vs = []; for (let j = 0; j <= idx; j++) vs.push(val(j));
       return agregar({ RUNNING_SUM: 'SUM', RUNNING_AVG: 'AVG', RUNNING_MIN: 'MIN', RUNNING_MAX: 'MAX', RUNNING_COUNT: 'COUNT' }[n.fn], vs);
@@ -607,8 +622,15 @@ export function runTableau({ dados, calc, nome = 'Cálculo', dims = [], campos =
     if (!parts.has(k)) parts.set(k, []);
     parts.get(k).push(m);
   }
+  let amostraVal = null;
+  if (tipo === 'row') {
+    for (const row of (filtrados.length ? filtrados : [amostra])) {
+      const v = avaliar(raiz, { tipo: 'linha', row }, env);
+      if (!nulo(v)) { amostraVal = v; break; }
+    }
+  }
   const medida = tipo === 'row'
-    ? { t: 'call', fn: typeof avaliar(raiz, { tipo: 'linha', row: filtrados[0] || amostra }, env) === 'number' ? 'SUM' : 'ATTR', args: [raiz] }
+    ? { t: 'call', fn: typeof amostraVal === 'number' ? 'SUM' : 'ATTR', args: [raiz] }
     : raiz;
   // filtro de cálculo de tabela: roda por último e só ESCONDE marcas (os cálculos continuam vendo todas)
   const filtroTab = filtroTabela ? parseCalc(filtroTabela) : null;

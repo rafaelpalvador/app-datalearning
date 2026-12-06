@@ -8,7 +8,7 @@ export function esc(s) {
 }
 
 export function inline(text) {
-  return text
+  return String(text ?? '')
     .split(/(`[^`]+`)/g)
     .map((part) => {
       if (part.startsWith('`') && part.endsWith('`') && part.length > 1) {
@@ -37,31 +37,35 @@ function splitRow(line) {
   return cells;
 }
 
+const SQL_KW = 'SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|DISTINCT|CASE|WHEN|THEN|ELSE|END|WITH|RECURSIVE|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|VIEW|INDEX|PRIMARY|KEY|REFERENCES|DEFAULT|CHECK|BETWEEN|LIKE|ILIKE|EXISTS|OVER|PARTITION|ROWS|PRECEDING|FOLLOWING|CURRENT|ROW|UNBOUNDED|ASC|DESC|BEGIN|COMMIT|ROLLBACK|EXPLAIN|QUERY|PLAN|INTERVAL|INTERSECT|EXCEPT|ANALYZE|RETURNING|CONFLICT|DO|NOTHING|ALTER|DROP|TRIGGER|FUNCTION|LANGUAGE|RETURNS|MATERIALIZED|VACUUM|EXPLAIN';
+const PY_KW = 'import|from|as|def|return|if|elif|else|for|while|in|not|and|or|is|None|True|False|try|except|finally|raise|with|lambda|class|pass|break|continue|yield|print';
+
 export function highlight(code, lang) {
-  if (lang === 'tableau') return highlightTableau(code);
-  const kw = lang === 'sql'
-    ? /\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|AS|ON|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|GROUP|BY|ORDER|HAVING|LIMIT|OFFSET|DISTINCT|CASE|WHEN|THEN|ELSE|END|WITH|RECURSIVE|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|VIEW|INDEX|PRIMARY|KEY|REFERENCES|DEFAULT|CHECK|BETWEEN|LIKE|EXISTS|OVER|PARTITION|ROWS|PRECEDING|FOLLOWING|CURRENT|ROW|UNBOUNDED|ASC|DESC|BEGIN|COMMIT|ROLLBACK|EXPLAIN|QUERY|PLAN|INTERVAL|INTERSECT|EXCEPT|ANALYZE)\b/g
-    : /\b(import|from|as|def|return|if|elif|else|for|while|in|not|and|or|is|None|True|False|try|except|finally|raise|with|lambda|class|pass|break|continue|yield|print)\b/g;
-  const comment = lang === 'sql' ? /(--[^\n]*)/g : /(#[^\n]*)/g;
-  // tokeniza strings e comentários primeiro para não colorir dentro deles
-  const re = new RegExp(`(${comment.source.slice(1, -1)})|('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*")`, 'g');
+  const src = String(code ?? '');
+  const l = String(lang || '').toLowerCase();
+  if (l === 'tableau') return highlightTableau(src);
+  const isSql = l === 'sql' || l === 'pg' || l === 'postgres' || l === 'postgresql' || l === 'sqlite';
+  const isPy = l === 'python' || l === 'py';
+  if (!isSql && !isPy) return esc(src);
+  const tokenRe = isSql
+    ? new RegExp(`(--[^\\n]*)|('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*")|\\b(${SQL_KW})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`, 'g')
+    : new RegExp(`(#[^\\n]*)|('(?:[^'\\\\]|\\\\.)*'|"(?:[^"\\\\]|\\\\.)*")|\\b(${PY_KW})\\b|\\b(\\d+(?:\\.\\d+)?)\\b`, 'g');
   let out = '';
   let last = 0;
   let m;
-  const colorPlain = (s) => esc(s)
-    .replace(kw, '<span class="tk-kw">$1</span>')
-    .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tk-num">$1</span>');
-  while ((m = re.exec(code))) {
-    out += colorPlain(code.slice(last, m.index));
-    out += m[1] ? `<span class="tk-com">${esc(m[0])}</span>` : `<span class="tk-str">${esc(m[0])}</span>`;
-    last = m.index + m[0].length;
+  while ((m = tokenRe.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="tk-str">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="tk-kw">${esc(m[3])}</span>`;
+    else out += `<span class="tk-num">${esc(m[4])}</span>`;
+    last = tokenRe.lastIndex;
   }
-  out += colorPlain(code.slice(last));
-  return out;
+  return out + esc(src.slice(last));
 }
 
 export function renderMarkdown(src) {
-  const lines = src.replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
+  const lines = String(src ?? '').replace(/^\n+/, '').replace(/\s+$/, '').split('\n');
   let html = '';
   let i = 0;
   const isSpecial = (l) => /^(```|~~~|#{1,4} |\s*[-*] |\d+\. |\||> )/.test(l);
@@ -93,6 +97,7 @@ export function renderMarkdown(src) {
       while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
       const body = rows.filter((r) => !/^\|[\s|:-]+\|?$/.test(r)).map(splitRow);
       const [head, ...rest] = body;
+      if (!head) continue;
       html += '<div class="table-wrap"><table><thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>'
         + rest.map((r) => '<tr>' + r.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
     } else if (l.startsWith('> ')) {
@@ -113,19 +118,17 @@ export function renderMarkdown(src) {
 
 // Destaque para a linguagem de cálculos do Tableau: palavras-chave, funções, [campos], textos e // comentários.
 function highlightTableau(code) {
-  const re = /(\/\/[^\n]*)|("(?:[^"]|"")*"|'(?:[^']|'')*')|(\[[^\]]*\])|(#[^#\n]*#)/g;
-  const kw = /\b(IF|THEN|ELSEIF|ELSE|END|CASE|WHEN|AND|OR|NOT|IN|FIXED|INCLUDE|EXCLUDE|TRUE|FALSE|NULL)\b/gi;
-  const plain = (s) => esc(s)
-    .replace(kw, '<span class="tk-kw">$1</span>')
-    .replace(/\b([A-Z_]{2,})(?=\()/g, '<span class="tk-fn">$1</span>')
-    .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tk-num">$1</span>');
+  const re = /(\/\/[^\n]*)|("(?:[^"]|"")*"|'(?:[^']|'')*')|(\[[^\]]*\])|(#[^#\n]*#)|\b(IF|THEN|ELSEIF|ELSE|END|CASE|WHEN|AND|OR|NOT|IN|FIXED|INCLUDE|EXCLUDE|TRUE|FALSE|NULL)\b|\b([A-Z_]{2,})(?=\()|\b(\d+(?:\.\d+)?)\b/gi;
   let out = ''; let last = 0; let m;
   while ((m = re.exec(code))) {
-    out += plain(code.slice(last, m.index));
+    out += esc(code.slice(last, m.index));
     if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
     else if (m[2] || m[4]) out += `<span class="tk-str">${esc(m[2] || m[4])}</span>`;
-    else out += `<span class="tk-field">${esc(m[3])}</span>`;
+    else if (m[3]) out += `<span class="tk-field">${esc(m[3])}</span>`;
+    else if (m[5]) out += `<span class="tk-kw">${esc(m[5])}</span>`;
+    else if (m[6]) out += `<span class="tk-fn">${esc(m[6])}</span>`;
+    else out += `<span class="tk-num">${esc(m[7])}</span>`;
     last = re.lastIndex;
   }
-  return out + plain(code.slice(last));
+  return out + esc(code.slice(last));
 }

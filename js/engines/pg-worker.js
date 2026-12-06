@@ -23,11 +23,17 @@ function idb() {
   });
 }
 async function idbGet(k) {
-  try { const d = await idb(); return await new Promise((res) => { const q = d.transaction('dumps').objectStore('dumps').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; }
+  let d;
+  try {
+    d = await idb();
+    return await new Promise((res) => { const q = d.transaction('dumps').objectStore('dumps').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+  } catch { return null; }
+  finally { d?.close(); }
 }
 async function idbPutOnly(k, v) {
+  let d;
   try {
-    const d = await idb();
+    d = await idb();
     await new Promise((res) => {
       const tx = d.transaction('dumps', 'readwrite');
       const st = tx.objectStore('dumps');
@@ -36,6 +42,7 @@ async function idbPutOnly(k, v) {
       tx.oncomplete = res; tx.onerror = res;
     });
   } catch { /* sem armazenamento: monta de novo na próxima vez */ }
+  finally { d?.close(); }
 }
 
 function init(status) {
@@ -73,7 +80,8 @@ self.onmessage = async (e) => {
       try {
         result = { ok: true, ...(await runIsolated(db, getFresh, sql)), ms: Math.round(performance.now() - t) };
       } catch (err) {
-        result = { ok: false, error: String(err.message || err), hint: friendlyPgError(err.message) };
+        const msg = String(err.message || err);
+        result = { ok: false, error: msg, reason: msg, hint: friendlyPgError(err.message) };
       }
     } else if (op === 'evaluate') {
       result = await evaluatePg(db, getFresh, step, code);
@@ -82,6 +90,7 @@ self.onmessage = async (e) => {
     }
     self.postMessage({ id, result });
   } catch (err) {
-    self.postMessage({ id, result: { ok: false, error: 'Não foi possível iniciar o PostgreSQL: ' + (err.message || err) } });
+    const msg = 'Não foi possível iniciar o PostgreSQL: ' + (err.message || err);
+    self.postMessage({ id, result: { ok: false, error: msg, reason: msg } });
   }
 };

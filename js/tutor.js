@@ -102,10 +102,10 @@ export function contextFromStep(step, extra = {}) {
  * @param {{role:'user'|'assistant', content:string}[]} messages conversa (termina com o usuário)
  * @param {{onText:(texto:string)=>void, signal?:AbortSignal, provider?:string}} opts onText recebe o texto COMPLETO até agora
  */
-export async function askTutor(messages, { onText, signal, provider } = {}) {
+export async function askTutor(messages, { onText, signal, provider, count = true } = {}) {
   const mode = provider || await tutorMode();
   if (!mode) throw new TutorError('setup', 'Escolha uma IA e configure em Perfil → Tutor de IA.');
-  store.countTutorQuestion();
+  if (count) store.countTutorQuestion();
   if (mode === 'sample') return askWithSample(messages, onText, signal);
   const p = providerOf(mode);
   if (p.kind === 'anthropic') return askAnthropic(messages, onText, signal);
@@ -116,7 +116,7 @@ export async function askTutor(messages, { onText, signal, provider } = {}) {
 // Teste rápido de conexão com o provedor escolhido.
 export async function testConnection(id) {
   let text = '';
-  await askTutor([{ role: 'user', content: 'Responda apenas com a palavra: ok' }], { provider: id, onText: (t) => { text = t; } });
+  await askTutor([{ role: 'user', content: 'Responda apenas com a palavra: ok' }], { provider: id, count: false, onText: (t) => { text = t; } });
   return text.trim();
 }
 
@@ -156,11 +156,11 @@ async function askAnthropic(messages, onText, signal) {
     return text;
   } catch (e) {
     if (e instanceof TutorError) throw e;
+    if (e?.name === 'AbortError' || e instanceof Anthropic.APIUserAbortError) throw new TutorError('abort', 'Resposta interrompida.');
     if (e instanceof Anthropic.AuthenticationError) throw new TutorError('auth', 'Chave da Anthropic inválida. Confira em Perfil → Tutor de IA.');
     if (e instanceof Anthropic.PermissionDeniedError) throw new TutorError('auth', 'Esta chave não tem permissão para usar o modelo escolhido.');
     if (e instanceof Anthropic.NotFoundError) throw new TutorError('model', 'Modelo não encontrado. Escolha outro em Perfil → Tutor de IA.');
     if (e instanceof Anthropic.RateLimitError) throw new TutorError('rate', 'Muitas perguntas seguidas. Aguarde alguns segundos e tente de novo.');
-    if (e instanceof Anthropic.APIUserAbortError) throw new TutorError('abort', 'Resposta interrompida.');
     if (e instanceof Anthropic.APIConnectionError) throw new TutorError('offline', 'Sem conexão com a internet. O tutor precisa de internet; o resto do app funciona offline.');
     if (e instanceof Anthropic.APIError) throw new TutorError('api', `Erro da API da Anthropic (${e.status ?? '?'}). Tente novamente.`);
     throw new TutorError('unknown', e?.message || 'Erro inesperado.');
@@ -199,22 +199,33 @@ async function doFetch(url, init, providerName) {
 
 // Lê um stream SSE e chama onData(json) para cada evento "data:".
 async function readSSE(res, onData) {
+  if (!res.body) throw new TutorError('api', 'O navegador não suportou leitura contínua da resposta.');
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      const data = line.slice(5).trim();
-      if (!data || data === '[DONE]') continue;
-      try { onData(JSON.parse(data)); } catch { /* linha parcial ou não-JSON */ }
+  const handleLine = (raw) => {
+    const line = raw.trim();
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    try { onData(JSON.parse(data)); } catch { /* linha parcial ou não-JSON */ }
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        handleLine(buf.slice(0, i));
+        buf = buf.slice(i + 1);
+      }
     }
+    buf += decoder.decode();
+    if (buf.trim()) handleLine(buf);
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new TutorError('abort', 'Resposta interrompida.');
+    throw e;
   }
 }
 

@@ -47,8 +47,17 @@ async function readGist(token, id) {
   const f = g.files?.[FILE];
   if (!f) return null;
   let text = f.content;
-  if (f.truncated && f.raw_url) text = await (await fetch(f.raw_url, { cache: 'no-store' })).text();
-  try { return JSON.parse(text).progress || null; } catch { return null; }
+  if (f.truncated && f.raw_url) {
+    let rawRes;
+    try { rawRes = await fetch(f.raw_url, { cache: 'no-store' }); }
+    catch { throw new SyncError('offline', 'Sem conexão com o GitHub. O progresso será sincronizado quando houver internet.'); }
+    if (!rawRes.ok) throw new SyncError('api', `O GitHub respondeu ${rawRes.status} ao baixar o progresso.`);
+    text = await rawRes.text();
+  }
+  let parsed;
+  try { parsed = JSON.parse(text); }
+  catch { throw new SyncError('api', 'O arquivo de progresso no GitHub está corrompido ou incompleto.'); }
+  return parsed?.progress || null;
 }
 
 async function findGist(token) {
@@ -89,8 +98,9 @@ let running = null;
 export function syncNow({ force = false } = {}) {
   const cfg = store.syncConfig();
   if (!cfg.token) return Promise.resolve({ changed: false, skipped: true });
+  if (running) return running;
   if (!force && Date.now() - (cfg.lastSync || 0) < 20000) return Promise.resolve({ changed: false, skipped: true });
-  running ??= (async () => {
+  running = (async () => {
     let remote = null;
     let gistId = cfg.gistId;
     try {
@@ -141,9 +151,9 @@ export function buildPortfolio() {
   for (const c of COURSES) {
     const parts = [];
     for (const u of c.units) for (const l of u.lessons) {
-      const items = l.steps.filter((st) => ['sql', 'python'].includes(st.type) && s.solutions[`${l.id}#${st.uid}`]);
+      const items = l.steps.filter((st) => ['sql', 'python', 'tableau'].includes(st.type) && s.solutions[`${l.id}#${st.uid}`]);
       if (!items.length) continue;
-      parts.push(`## ${l.title}\n\n` + items.map((st) => `${clean(st.prompt)}\n\n${fence(st.type, s.solutions[`${l.id}#${st.uid}`].code)}`).join('\n\n'));
+      parts.push(`## ${l.title}\n\n` + items.map((st) => `${clean(st.prompt)}\n\n${fence(st.type === 'tableau' ? 'text' : st.type, s.solutions[`${l.id}#${st.uid}`].code)}`).join('\n\n'));
     }
     if (parts.length) files[`exercicios-${c.id === 'stats' ? 'estatistica' : c.id}.md`] = `# ${c.title}: minhas soluções\n\n${parts.join('\n\n---\n\n')}\n`;
   }

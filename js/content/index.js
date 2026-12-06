@@ -32,7 +32,11 @@ for (const course of COURSES) {
     const unit = course.units.find((u) => u.id === unitId);
     if (!unit) throw new Error(`unidade não encontrada: ${unitId}`);
     if (first) unit.lessons.unshift(lesson);
-    else if (after) unit.lessons.splice(unit.lessons.findIndex((l) => l.id === after) + 1, 0, lesson);
+    else if (after) {
+      const idx = unit.lessons.findIndex((l) => l.id === after);
+      if (idx < 0) throw new Error(`lição de referência não encontrada: ${after}`);
+      unit.lessons.splice(idx + 1, 0, lesson);
+    }
     else unit.lessons.push(lesson);
   }
 }

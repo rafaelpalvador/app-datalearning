@@ -24,7 +24,8 @@ function getWorker() {
           if (pending !== job) return;
           kill();
           pending = null;
-          job.resolve({ ok: false, error: true, timeout: true, reason: `A consulta passou de ${EXEC_TIMEOUT_MS / 1000} segundos e foi interrompida. Confira se falta uma condição de parada (CTE recursiva) ou um filtro/JOIN (produto cartesiano).` });
+          const msg = `A consulta passou de ${EXEC_TIMEOUT_MS / 1000} segundos e foi interrompida. Confira se falta uma condição de parada (CTE recursiva) ou um filtro/JOIN (produto cartesiano).`;
+          job.resolve({ ok: false, error: msg, timeout: true, reason: msg });
         }, EXEC_TIMEOUT_MS);
       }
       job_status(status);
@@ -39,8 +40,10 @@ function getWorker() {
     e.preventDefault?.();
     const job = pending;
     pending = null;
+    if (job) clearTimeout(job.timer);
     kill();
-    job?.resolve({ ok: false, error: true, reason: 'O PostgreSQL foi reiniciado após um erro interno. Execute de novo.' });
+    const msg = 'O PostgreSQL foi reiniciado após um erro interno. Execute de novo.';
+    job?.resolve({ ok: false, error: msg, reason: msg });
   };
   return worker;
 }
@@ -48,12 +51,30 @@ function job_status(s) { pending?.onStatus?.(s); }
 
 function call(msg, onStatus = () => {}) {
   const next = chain.then(() => new Promise((resolve) => {
+    let w;
+    try { w = getWorker(); }
+    catch (e) {
+      const errMsg = `Não foi possível iniciar o PostgreSQL: ${e?.message || e}`;
+      resolve({ ok: false, error: errMsg, reason: errMsg });
+      return;
+    }
     const id = ++seq;
-    pending = { id, resolve, onStatus, timer: null };
-    getWorker().postMessage({ id, ...msg });
+    pending = { id, op: msg.op, resolve, onStatus, timer: null };
+    w.postMessage({ id, ...msg });
   }));
   chain = next.catch(() => {});
   return next;
+}
+
+/** Interrompe uma consulta em andamento (não cancela o aquecimento inicial). */
+export function cancelPg() {
+  if (!pending || pending.op === 'warm') return;
+  const job = pending;
+  pending = null;
+  clearTimeout(job.timer);
+  kill();
+  const msg = 'Execução interrompida.';
+  job.resolve({ ok: false, error: msg, reason: msg });
 }
 
 export const pgReady = () => everReady;

@@ -58,7 +58,7 @@ async function run({ base, setup = '', code = '', tests = '', packages = [] }, s
   try {
     pyodide = await loadPy(base, status);
   } catch (e) {
-    return { ok: false, stdout: '', error: 'Não foi possível carregar o Python: ' + (e.message || e) };
+    return { ok: false, stdout: '', error: 'Não foi possível carregar o Python: ' + (e.message || e), figures: [] };
   }
   const stdout = [];
   pyodide.setStdout({ batched: (s) => { if (!s.startsWith('Matplotlib is building the font cache')) stdout.push(s); } });
@@ -68,7 +68,7 @@ async function run({ base, setup = '', code = '', tests = '', packages = [] }, s
     if (packages.length) await pyodide.loadPackage(packages);
     await pyodide.loadPackagesFromImports(`${setup}\n${code}\n${tests}`);
   } catch (e) {
-    return { ok: false, stdout: stdout.join('\n'), error: `Falha ao carregar bibliotecas: ${e.message}` };
+    return { ok: false, stdout: stdout.join('\n'), error: `Falha ao carregar bibliotecas: ${e.message}`, figures: [] };
   }
 
   status('Executando...');
@@ -84,17 +84,24 @@ async function run({ base, setup = '', code = '', tests = '', packages = [] }, s
     result.error = 'Erro no código de preparação do exercício: ' + cleanError(e);
   }
   if (result.ok) {
+    let value;
     try {
-      const value = await pyodide.runPythonAsync(code, { globals: ns });
+      value = await pyodide.runPythonAsync(code, { globals: ns });
       if (value !== undefined && value !== null && !tests) {
         ns.set('_datalingo_last', value);
-        const fmt = pyodide.runPython('_datalingo_fmt(_datalingo_last)', { globals: ns }).toJs();
-        result.value = { kind: fmt[0], content: fmt[1] };
-        if (value && typeof value.destroy === 'function') value.destroy();
+        const fmtProxy = pyodide.runPython('_datalingo_fmt(_datalingo_last)', { globals: ns });
+        try {
+          const fmt = fmtProxy.toJs();
+          result.value = { kind: fmt[0], content: fmt[1] };
+        } finally {
+          fmtProxy?.destroy?.();
+        }
       }
     } catch (e) {
       result.ok = false;
       result.error = cleanError(e);
+    } finally {
+      if (value && typeof value.destroy === 'function') value.destroy();
     }
   }
   if (result.ok && tests) {
@@ -124,7 +131,7 @@ self.onmessage = async (e) => {
   try {
     result = await run(e.data, status);
   } catch (err) {
-    result = { ok: false, stdout: '', error: String(err.message || err) };
+    result = { ok: false, stdout: '', error: String(err.message || err), figures: [] };
   }
   self.postMessage({ id, result });
 };

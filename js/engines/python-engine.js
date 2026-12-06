@@ -87,16 +87,18 @@ function cleanError(e) {
   return (idx >= 0 ? lines.slice(idx) : lines.slice(-4)).join('\n');
 }
 
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 // Traduz erros comuns do Python em dicas para iniciantes.
 export function friendlyPyError(msg) {
   const m = String(msg || '');
   let x;
-  if ((x = m.match(/NameError: name '([^']+)' is not defined/))) return `<code>${x[1]}</code> não foi definido. Confira se o nome está igual ao do enunciado e se você importou a biblioteca (ex.: <code>import pandas as pd</code>).`;
-  if ((x = m.match(/KeyError: '?([^'\n]+)'?/))) return `A chave/coluna <code>${x[1]}</code> não existe. Confira maiúsculas, acentos e o nome exato da coluna.`;
+  if ((x = m.match(/NameError: name '([^']+)' is not defined/))) return `<code>${escHtml(x[1])}</code> não foi definido. Confira se o nome está igual ao do enunciado e se você importou a biblioteca (ex.: <code>import pandas as pd</code>).`;
+  if ((x = m.match(/KeyError: '?([^'\n]+)'?/))) return `A chave/coluna <code>${escHtml(x[1])}</code> não existe. Confira maiúsculas, acentos e o nome exato da coluna.`;
   if (/IndentationError|unexpected indent|expected an indented block/.test(m)) return 'Problema de <b>indentação</b>: o Python usa espaços para definir blocos (4 espaços dentro de def/if/for).';
   if (/SyntaxError/.test(m)) return 'Erro de sintaxe: confira parênteses, aspas, vírgulas e os dois-pontos depois de def/if/for.';
   if (/The truth value of a Series is ambiguous/.test(m)) return 'No pandas, combine condições com <code>&</code> (e) e <code>|</code> (ou), com parênteses em cada uma — <code>and</code>/<code>or</code> não funcionam com Series.';
-  if (/AttributeError: '(\w+)' object has no attribute '(\w+)'/.test(m)) { x = m.match(/'(\w+)' object has no attribute '(\w+)'/); return `Objetos <code>${x[1]}</code> não têm <code>.${x[2]}</code>. Confira o tipo da variável e o nome do método.`; }
+  if (/AttributeError: '(\w+)' object has no attribute '(\w+)'/.test(m)) { x = m.match(/'(\w+)' object has no attribute '(\w+)'/); return `Objetos <code>${escHtml(x[1])}</code> não têm <code>.${escHtml(x[2])}</code>. Confira o tipo da variável e o nome do método.`; }
   if (/TypeError: unsupported operand/.test(m)) return 'Operação entre tipos incompatíveis (ex.: texto + número). Converta com <code>int()</code>, <code>float()</code> ou <code>.astype()</code>.';
   if (/ZeroDivisionError/.test(m)) return 'Divisão por zero.';
   if (/ModuleNotFoundError/.test(m)) {
@@ -123,7 +125,7 @@ export async function runPython(opts) {
       workerBroken = true;   // ex.: protocolo que não permite Workers → usa a linha principal
     }
   }
-  return runOnMainThread(opts);
+  return enqueue(() => runOnMainThread(opts));
 }
 
 // Tempo máximo de EXECUÇÃO (depois que o Python e as bibliotecas já carregaram).
@@ -225,7 +227,7 @@ async function runOnMainThread({ setup = '', code = '', tests = '', packages = [
     const demo = window.DATALINGO_DEMO
       ? 'Nesta demonstração online o pandas e o matplotlib não estão disponíveis (os arquivos passam do limite de tamanho da página). No app instalado (Android, Windows ou Linux) eles funcionam offline.'
       : `Falha ao carregar bibliotecas: ${e.message}`;
-    return { ok: false, stdout: stdout.join('\n'), error: demo };
+    return { ok: false, stdout: stdout.join('\n'), error: demo, figures: [] };
   }
 
   onStatus('Executando...');
@@ -243,17 +245,24 @@ async function runOnMainThread({ setup = '', code = '', tests = '', packages = [
   }
 
   if (result.ok) {
+    let value;
     try {
-      const value = await pyodide.runPythonAsync(code, { globals: ns });
+      value = await pyodide.runPythonAsync(code, { globals: ns });
       if (value !== undefined && value !== null && !tests) {
         ns.set('_datalingo_last', value);
-        const fmt = pyodide.runPython('_datalingo_fmt(_datalingo_last)', { globals: ns }).toJs();
-        result.value = { kind: fmt[0], content: fmt[1] };
-        if (value && typeof value.destroy === 'function') value.destroy();
+        const fmtProxy = pyodide.runPython('_datalingo_fmt(_datalingo_last)', { globals: ns });
+        try {
+          const fmt = fmtProxy.toJs();
+          result.value = { kind: fmt[0], content: fmt[1] };
+        } finally {
+          fmtProxy?.destroy?.();
+        }
       }
     } catch (e) {
       result.ok = false;
       result.error = cleanError(e);
+    } finally {
+      if (value && typeof value.destroy === 'function') value.destroy();
     }
   }
 

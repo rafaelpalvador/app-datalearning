@@ -103,23 +103,43 @@ async function download(url, dest, onProgress) {
   if (!res.ok || !res.body) throw new Error(`Falha no download (${res.status}).`);
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(dest);
+  let writeErr = null;
+  out.on('error', (err) => { writeErr = err; });
   const reader = res.body.getReader();
   let got = 0;
   let lastSent = 0;
+  let ok = false;
   try {
     for (;;) {
+      if (writeErr) throw writeErr;
       const { done, value } = await reader.read();
       if (done) break;
       got += value.length;
-      if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
+      if (!out.write(Buffer.from(value))) {
+        await new Promise((resolve, reject) => {
+          const onDrain = () => { out.off('error', onErr); resolve(); };
+          const onErr = (err) => { out.off('drain', onDrain); reject(err); };
+          out.once('drain', onDrain);
+          out.once('error', onErr);
+        });
+      }
       const now = Date.now();
       if (now - lastSent > 150) { lastSent = now; onProgress(total ? got / total : 0, got, total); }
     }
+    if (writeErr) throw writeErr;
+    await new Promise((resolve, reject) => {
+      out.once('error', reject);
+      out.end(resolve);
+    });
+    if (total && got !== total) throw new Error('O download foi interrompido. Tente de novo.');
+    ok = true;
+    onProgress(1, got, total);
   } finally {
-    await new Promise((r) => out.end(r));
+    if (!ok) {
+      out.destroy();
+      try { fs.unlinkSync(dest); } catch { /* ignora */ }
+    }
   }
-  if (total && got !== total) throw new Error('O download foi interrompido. Tente de novo.');
-  onProgress(1, got, total);
 }
 
 async function install(win) {

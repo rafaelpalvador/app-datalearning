@@ -28,7 +28,9 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 // Uma única janela: abrir o atalho de novo foca a janela existente.
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
 
 let win = null;
 
@@ -75,9 +77,12 @@ app.whenReady().then(() => {
   integrarAppImage();
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url);
-    const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-    const file = path.normalize(path.join(ROOT, rel));
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    let rel;
+    try { rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html'; }
+    catch { return new Response('Requisição inválida', { status: 400 }); }
+    const file = path.resolve(ROOT, rel);
+    const fromRoot = path.relative(ROOT, file);
+    if (fromRoot.startsWith('..') || path.isAbsolute(fromRoot) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       return new Response('Não encontrado', { status: 404 });
     }
     const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
@@ -97,3 +102,5 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+}

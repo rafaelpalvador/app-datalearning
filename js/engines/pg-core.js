@@ -101,19 +101,21 @@ export async function runIsolated(db, getFresh, sql, check = null) {
   });
 }
 
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 const friendly = (msg) => {
   const m = String(msg);
   let x;
-  if ((x = m.match(/column "([^"]+)" does not exist/))) return `A coluna <code>${x[1]}</code> não existe. Confira o nome no Esquema (se for texto, use aspas simples: '${x[1]}').`;
-  if ((x = m.match(/relation "([^"]+)" does not exist/))) return `A tabela <code>${x[1]}</code> não existe. Confira o nome no Esquema.`;
+  if ((x = m.match(/column "([^"]+)" does not exist/))) return `A coluna <code>${escHtml(x[1])}</code> não existe. Confira o nome no Esquema (se for texto, use aspas simples: '${escHtml(x[1])}').`;
+  if ((x = m.match(/relation "([^"]+)" does not exist/))) return `A tabela <code>${escHtml(x[1])}</code> não existe. Confira o nome no Esquema.`;
   if (/must appear in the GROUP BY clause/.test(m)) return 'Toda coluna do SELECT precisa estar no GROUP BY ou dentro de uma agregação (COUNT, SUM...).';
   if (/aggregate functions are not allowed in WHERE/.test(m)) return 'Agregações não podem ir no WHERE: use HAVING depois do GROUP BY.';
-  if (/syntax error at or near "([^"]+)"/.test(m)) { x = m.match(/at or near "([^"]+)"/); return `Erro de sintaxe perto de <code>${x[1]}</code>. Confira vírgulas, parênteses e a ordem das cláusulas.`; }
+  if (/syntax error at or near "([^"]+)"/.test(m)) { x = m.match(/at or near "([^"]+)"/); return `Erro de sintaxe perto de <code>${escHtml(x[1])}</code>. Confira vírgulas, parênteses e a ordem das cláusulas.`; }
   if (/operator does not exist/.test(m)) return 'Tipos incompatíveis na comparação. Converta um dos lados com <code>::tipo</code> ou <code>CAST(... AS tipo)</code>.';
   if (/violates check constraint/.test(m)) return 'Um CHECK impediu a gravação: o valor não respeita a regra da tabela.';
   if (/violates foreign key constraint/.test(m)) return 'A chave estrangeira não encontrou o registro de referência (ou ainda há linhas que dependem deste).';
   if (/duplicate key value violates unique constraint/.test(m)) return 'Já existe uma linha com esse valor único (PRIMARY KEY ou UNIQUE).';
-  if (/null value in column "([^"]+)"/.test(m)) { x = m.match(/null value in column "([^"]+)"/); return `A coluna <code>${x[1]}</code> é NOT NULL e ficou sem valor.`; }
+  if (/null value in column "([^"]+)"/.test(m)) { x = m.match(/null value in column "([^"]+)"/); return `A coluna <code>${escHtml(x[1])}</code> é NOT NULL e ficou sem valor.`; }
   if (/division by zero/.test(m)) return 'Divisão por zero: use <code>NULLIF(divisor, 0)</code>.';
   if (/invalid input syntax for type/.test(m)) return 'Um texto não pôde ser convertido para o tipo pedido. Limpe ou valide o valor antes de converter.';
   if (/is ambiguous/.test(m)) return 'Coluna ambígua: ela existe em mais de uma tabela do JOIN. Use o alias, como <code>p.id</code>.';

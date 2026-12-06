@@ -80,6 +80,7 @@ export function sound(kind, enabled = true) {
   if (!enabled) return;
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
     const notes = kind === 'success' ? [[660, 0], [880, 0.09]] : kind === 'finish' ? [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3]] : [[220, 0], [180, 0.12]];
     for (const [freq, t] of notes) {
       const o = audio.createOscillator();
@@ -111,7 +112,7 @@ export function styleStatusBar(dark) {
   const sb = plugin('StatusBar');
   if (!sb) return;
   sb.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
-  sb.setBackgroundColor({ color: dark ? '#171a21' : '#ffffff' }).catch(() => {});
+  sb.setBackgroundColor({ color: dark ? '#0f1115' : '#f6f5f1' }).catch(() => {});
 }
 
 // ───────────── copiar texto (backup)

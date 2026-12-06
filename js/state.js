@@ -78,25 +78,46 @@ function migrateTutor(t) {
 }
 
 export function getState() {
-  if (state) return state;
+  if (state) {
+    if (state.daily.day !== today()) {
+      state.daily = freshDaily();
+      save();
+    }
+    return state;
+  }
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const obj = (v, fb = {}) => (v && typeof v === 'object' && !Array.isArray(v) ? v : fb);
     const d = defaults();
+    const savedSettings = obj(saved.settings, null);
     state = {
       ...d,
-      ...saved,
-      totals: { ...d.totals, ...(saved.totals || {}) },
-      daily: { ...freshDaily(), ...(saved.daily || {}) },
-      reminder: { ...d.reminder, ...(saved.reminder || {}) },
-      settings: { ...d.settings, ...(saved.settings || {}) },
-      tutor: migrateTutor({ ...d.tutor, ...(saved.tutor || {}) }),
-      syncCfg: { ...d.syncCfg, ...(saved.syncCfg || {}) },
-      portfolio: { ...d.portfolio, ...(saved.portfolio || {}) },
-      solutions: saved.solutions || {},
-      topics: saved.topics || {},
+      ...obj(saved),
+      xp: typeof saved.xp === 'number' && Number.isFinite(saved.xp) ? saved.xp : d.xp,
+      dailyGoal: typeof saved.dailyGoal === 'number' && Number.isFinite(saved.dailyGoal) && saved.dailyGoal > 0 ? saved.dailyGoal : d.dailyGoal,
+      completed: obj(saved.completed),
+      removed: obj(saved.removed),
+      checkpoints: obj(saved.checkpoints),
+      mistakes: Array.isArray(saved.mistakes) ? saved.mistakes : [],
+      srs: obj(saved.srs),
+      interview: obj(saved.interview),
+      achievements: obj(saved.achievements),
+      history: obj(saved.history),
+      totals: { ...d.totals, ...obj(saved.totals) },
+      daily: { ...freshDaily(), ...obj(saved.daily), claimed: Array.isArray(saved.daily?.claimed) ? saved.daily.claimed : [] },
+      reminder: { ...d.reminder, ...obj(saved.reminder) },
+      settings: { ...d.settings, ...(savedSettings || {}) },
+      tutor: migrateTutor({ ...d.tutor, ...obj(saved.tutor) }),
+      syncCfg: { ...d.syncCfg, ...obj(saved.syncCfg) },
+      portfolio: { ...d.portfolio, ...obj(saved.portfolio) },
+      solutions: obj(saved.solutions),
+      topics: obj(saved.topics),
     };
     // redesign 2.5: o tema escuro passa a ser o padrão (quem estava em "Sistema" vai para o escuro uma vez)
-    if (!state.settings.themeV2) { if (state.settings.theme === 'system') state.settings.theme = 'dark'; state.settings.themeV2 = true; }
+    if (savedSettings && !savedSettings.themeV2) {
+      if (state.settings.theme === 'system') state.settings.theme = 'dark';
+      state.settings.themeV2 = true;
+    }
     // limpeza de campos de versões anteriores (ofensiva, vidas, gemas)
     for (const k of ['streak', 'bestStreak', 'freezes', 'lastActiveDay', 'hearts', 'heartsUpdatedAt', 'gems', 'frozeNotice', 'todayXp', 'todayDay']) delete state[k];
   } catch {
@@ -134,11 +155,13 @@ export function completeLesson(lessonId, mistakes, { silent = false, via = null 
   const s = getState();
   const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
   const prev = s.completed[lessonId];
-  const pulada = via ? (!prev || !!prev.via) : false;
+  const prevSkipped = !!prev?.via;
+  const pulada = via ? (!prev || prevSkipped) : false;
+  const realPrev = prev && !prevSkipped ? prev : null;
   s.completed[lessonId] = {
-    at: prev?.at ?? Date.now(),
-    stars: Math.max(stars, prev?.stars ?? 0),
-    bestMistakes: Math.min(mistakes, prev?.bestMistakes ?? Infinity),
+    at: realPrev?.at ?? Date.now(),
+    stars: Math.max(stars, realPrev?.stars ?? 0),
+    bestMistakes: Math.min(mistakes, realPrev?.bestMistakes ?? Infinity),
     ...(pulada ? { via: prev?.via || via } : {}),
   };
   if (!silent) {
@@ -252,6 +275,7 @@ export function migrateStepRefs(resolve) {
   const srs = {};
   for (const [key, card] of Object.entries(s.srs)) {
     const i = key.lastIndexOf('#');
+    if (i < 0) { changed = true; continue; }
     const lessonId = key.slice(0, i);
     const ref = resolve(lessonId, key.slice(i + 1));
     if (!ref) { changed = true; continue; }
@@ -447,11 +471,17 @@ export const syncConfig = () => getState().syncCfg;
 export function setSyncConfig(patch) {
   const s = getState();
   s.syncCfg = { ...s.syncCfg, ...patch };
-  if (!s.syncCfg.token) { s.syncCfg = { token: '', gistId: '', login: '', lastSync: 0 }; s.syncBase = null; }
+  if (!s.syncCfg.token) { s.syncCfg = { token: '', gistId: '', login: '', lastSync: 0, syncPrefs: true }; s.syncBase = null; }
   save();
 }
 
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+const minFinite = (a, b, fb = 0) => {
+  const fa = typeof a === 'number' && isFinite(a);
+  const fbOk = typeof b === 'number' && isFinite(b);
+  if (fa && fbOk) return Math.min(a, b);
+  return fa ? a : fbOk ? b : fb;
+};
 // contador que os dois aparelhos podem ter aumentado desde a última sincronização
 const counter = (base, a, b) => num(base) + Math.max(0, num(a) - num(base)) + Math.max(0, num(b) - num(base));
 function mergeCounters(base = {}, a = {}, b = {}) {
@@ -509,8 +539,15 @@ export function mergeSynced(remote) {
   for (const [id, c] of Object.entries(local.completed || {})) {
     const r = completed[id];
     if (!r) { completed[id] = c; continue; }
+    if (!c.via && r.via) { completed[id] = c; continue; }
+    if (c.via && !r.via) { completed[id] = r; continue; }
     const ambasPuladas = !!c.via && !!r.via;
-    completed[id] = { at: Math.min(c.at ?? Infinity, r.at ?? Infinity), stars: Math.max(c.stars || 0, r.stars || 0), bestMistakes: Math.min(c.bestMistakes ?? Infinity, r.bestMistakes ?? Infinity), ...(ambasPuladas ? { via: c.via } : {}) };
+    completed[id] = {
+      at: minFinite(c.at, r.at, Date.now()),
+      stars: Math.max(num(c.stars), num(r.stars)),
+      bestMistakes: minFinite(c.bestMistakes, r.bestMistakes, 0),
+      ...(ambasPuladas ? { via: c.via } : {}),
+    };
   }
   // desmarcações (checkpoint desfeito) valem sobre marcações mais antigas
   const removed = { ...(remote.removed || {}) };
@@ -523,7 +560,7 @@ export function mergeSynced(remote) {
   const checkpoints = { ...(remote.checkpoints || {}) };
   for (const [id, c] of Object.entries(local.checkpoints || {})) {
     const r = checkpoints[id];
-    checkpoints[id] = r ? { at: Math.min(c.at, r.at), score: Math.max(c.score || 0, r.score || 0) } : c;
+    checkpoints[id] = r ? { at: minFinite(c.at, r.at, Date.now()), score: Math.max(num(c.score), num(r.score)) } : c;
   }
   for (const [k, t] of Object.entries(removed)) if (k.startsWith('cp:') && checkpoints[k.slice(3)] && checkpoints[k.slice(3)].at <= t) delete checkpoints[k.slice(3)];
   s.checkpoints = checkpoints;
@@ -531,12 +568,12 @@ export function mergeSynced(remote) {
   const interview = { ...(remote.interview || {}) };
   for (const [id, c] of Object.entries(local.interview || {})) {
     const r = interview[id];
-    interview[id] = r ? { solvedAt: Math.min(c.solvedAt ?? Infinity, r.solvedAt ?? Infinity), bestSecs: Math.min(c.bestSecs ?? Infinity, r.bestSecs ?? Infinity) } : c;
+    interview[id] = r ? { solvedAt: minFinite(c.solvedAt, r.solvedAt, Date.now()), bestSecs: minFinite(c.bestSecs, r.bestSecs, 0) } : c;
   }
   s.interview = interview;
 
   const achievements = { ...(remote.achievements || {}) };
-  for (const [id, t] of Object.entries(local.achievements || {})) achievements[id] = Math.min(t, achievements[id] ?? Infinity);
+  for (const [id, t] of Object.entries(local.achievements || {})) achievements[id] = minFinite(t, achievements[id], Date.now());
   s.achievements = achievements;
 
   // revisão espaçada: vale a resposta mais recente de cada exercício

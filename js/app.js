@@ -2,7 +2,7 @@ import { COURSES, findLesson, allLessons, TRACK_LEVELS, LEVEL_DESC, levelName, s
 import { INTERVIEW, INTERVIEW_SQL, INTERVIEW_PY, LEVELS } from './content/interview.js';
 import { SCHEMA_DOC } from './content/datasets.js';
 import { PG_SCHEMA_DOC } from './content/pg-dataset.js';
-import { pgRun, pgEvaluate, pgWarm } from './engines/pg-client.js';
+import { pgRun, pgEvaluate, pgWarm, cancelPg } from './engines/pg-client.js';
 import { runTableau, avaliarTableau, formatar as fmtTab } from './engines/tableau-engine.js';
 import { SUPERSTORE, TABLEAU_SCHEMA } from './content/tableau-dataset.js';
 import { withVariant } from './content/helpers.js';
@@ -70,6 +70,7 @@ function applyTheme() {
   const t = store.getState().settings.theme || 'dark';
   document.documentElement.dataset.theme = t;
   const dark = t === 'dark' || (t === 'system' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1115' : '#f6f5f1');
   platform.styleStatusBar(dark);
 }
 
@@ -176,8 +177,9 @@ function itemFromRef(lessonId, ref) {
 // Próxima lição: segue a trilha estudada mais recentemente.
 function nextLesson() {
   const s = store.getState();
-  const recent = Object.entries(s.completed).sort((a, b) => b[1].at - a[1].at)[0];
-  const order = recent ? [findLesson(recent[0]).course, ...COURSES] : COURSES;
+  const recent = Object.entries(s.completed).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0))[0];
+  const found = recent ? findLesson(recent[0]) : null;
+  const order = found ? [found.course, ...COURSES] : COURSES;
   for (const course of order) {
     const lesson = allLessons(course).find((l) => !s.completed[l.id]);
     if (lesson) {
@@ -605,10 +607,15 @@ const renderers = {
       if (isPg) {
         pgOutput(out, await pgRun(editor.value, (m) => put(out, h('div', { class: 'small faint loading' }, m))));
       } else if (isSql) {
-        const db = await freshDb();
-        try { put(out, resultTable(runQuery(db, editor.value))); }
-        catch (e) { put(out, h('pre', { class: 'error' }, `Erro: ${e.message}`)); }
-        finally { db.close(); }
+        let db;
+        try {
+          db = await freshDb();
+          put(out, resultTable(runQuery(db, editor.value)));
+        } catch (e) {
+          put(out, h('pre', { class: 'error' }, `Erro: ${e.message}`));
+        } finally {
+          db?.close();
+        }
       } else {
         try { pythonOutput(out, await runPython({ setup: step.setup, code: editor.value, packages: step.packages, onStatus: (m) => put(out, h('div', { class: 'small faint loading' }, m)) })); }
         catch (e) { put(out, h('pre', { class: 'error' }, e.message)); }
@@ -616,7 +623,7 @@ const renderers = {
     };
     const wrap = codeEditor(step.code, isPg ? 'sql' : step.lang, run);
     const editor = wrap.textarea;
-    if (isSql || isTab) setTimeout(run, 30);
+    if (isSql || isTab) setTimeout(() => { if (out.isConnected) run(); }, 30);
     const dataPanel = step.setup ? h('details', { class: 'panel' },
       h('summary', {}, ic('table', 16), 'Dados usados no exemplo'),
       h('div', { class: 'panel-body' }, step.setupNote ? h('p', { html: inline(step.setupNote) }) : h('pre', { class: 'code' }, h('code', { html: highlight(step.setup.trim(), 'python') })))) : null;
@@ -648,7 +655,7 @@ const renderers = {
         footerReady(true);
       },
     }, h('span', { class: 'key' }, k + 1), h('span', { html: inline(o) })));
-    const lang = /\b(import|def|print|pd\.)\b/.test(step.code) ? 'python' : 'sql';
+    const lang = step.code && /\b(import|def|print|pd\.)\b/.test(step.code) ? 'python' : 'sql';
     return {
       el: h('div', { class: 'step' },
         kindLabel([ic(step.code ? 'eye' : 'list', 15), step.code ? 'Prática · Leitura de código' : 'Prática · Questão']),
@@ -701,7 +708,7 @@ const renderers = {
         code.append(inp);
       }
     });
-    setTimeout(() => inputs[0]?.focus(), 50);
+    setTimeout(() => { if (inputs[0]?.isConnected) inputs[0].focus(); }, 50);
     return {
       el: h('div', { class: 'step' }, kindLabel([ic('code', 15), 'Prática · Completar']), h('h2', { html: inline(step.prompt) }), code),
       check: async () => {
@@ -723,21 +730,21 @@ const renderers = {
     const run = async () => {
       put(out, h('div', { class: 'small faint loading' }, 'Executando...'));
       if (isPg) { pgOutput(out, await pgRun(editor.value, (m) => put(out, h('div', { class: 'small faint loading' }, m)))); return; }
-      const db = await freshDb();
+      let db;
       try {
+        db = await freshDb();
         put(out, resultTable(runQuery(db, editor.value)));
       } catch (e) {
         const hint = friendlySqlError(e.message);
         put(out, h('pre', { class: 'error' }, `Erro: ${e.message}`), hint ? hintBox(hint) : null);
       } finally {
-        db.close();
+        db?.close();
       }
     };
     const wrap = codeEditor(step.starter, 'sql', run);
     const editor = wrap.textarea;
     editor.addEventListener('input', () => footerReady(editor.value.trim().length > 0));
     initSql();
-    setTimeout(() => footerReady(editor.value.trim().length > 0), 50);
     return {
       el: h('div', { class: 'step' },
         kindLabel([ic(step.kind === 'debug' ? 'bug' : 'database', 15), step.kind === 'debug' ? 'Prática · Encontre o bug' : isPg ? 'Prática · PostgreSQL' : 'Prática · SQL'], step.ordered ? h('span', { class: 'badge warn pill' }, 'a ordem importa') : null),
@@ -748,6 +755,7 @@ const renderers = {
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: run }, ic('play', 15), 'Executar'), h('span', { class: 'tiny faint hide-touch' }, 'Ctrl+Enter executa')),
         out),
       code: true,
+      init: () => footerReady(editor.value.trim().length > 0),
       getCode: () => editor.value,
       check: async () => {
         let res;
@@ -758,8 +766,9 @@ const renderers = {
           res = evaluateSql(() => createDb(SQL), step, editor.value);
         }
         if (res.error) {
-          put(out, h('pre', { class: 'error' }, res.reason), res.hint ? hintBox(res.hint) : null);
-          return { ok: false, error: true, message: res.reason };
+          const msg = res.reason || (typeof res.error === 'string' ? res.error : 'Erro ao executar o SQL.');
+          put(out, h('pre', { class: 'error' }, msg), res.hint ? hintBox(res.hint) : null);
+          return { ok: false, error: true, message: msg };
         }
         put(out, h('div', { class: 'small', style: { fontWeight: 600 } }, 'Seu resultado'), resultTable(res.got));
         if (!res.ok) out.append(h('div', { class: 'small', style: { fontWeight: 600 } }, 'Resultado esperado'), resultTable(res.expected));
@@ -775,7 +784,6 @@ const renderers = {
     const wrap = codeEditor(step.starter, 'tableau', run);
     const editor = wrap.textarea;
     editor.addEventListener('input', () => footerReady(editor.value.trim().length > 0));
-    setTimeout(() => footerReady(editor.value.trim().length > 0), 50);
     return {
       el: h('div', { class: 'step' },
         kindLabel([ic('chart', 15), step.kind === 'debug' ? 'Prática · Corrija o cálculo' : 'Prática · Cálculo Tableau']),
@@ -788,6 +796,7 @@ const renderers = {
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: run }, ic('play', 15), 'Ver na visualização'), h('span', { class: 'tiny faint hide-touch' }, 'Ctrl+Enter executa')),
         out),
       code: true,
+      init: () => footerReady(editor.value.trim().length > 0),
       getCode: () => editor.value,
       check: async () => {
         const res = avaliarTableau(step, editor.value, SUPERSTORE());
@@ -820,7 +829,6 @@ const renderers = {
     const dataPanel = step.setup ? h('details', { class: 'panel' },
       h('summary', {}, ic('table', 16), 'Dados já carregados'),
       h('div', { class: 'panel-body' }, step.setupNote ? h('p', { html: inline(step.setupNote) }) : h('pre', { class: 'code' }, h('code', { html: highlight(step.setup.trim(), 'python') })))) : null;
-    setTimeout(() => footerReady(editor.value.trim().length > 0), 50);
     return {
       el: h('div', { class: 'step' },
         kindLabel([ic(step.prompt.startsWith('🐞') ? 'bug' : 'code', 15), step.prompt.startsWith('🐞') ? 'Prática · Encontre o bug' : 'Prática · Python']),
@@ -831,6 +839,7 @@ const renderers = {
         h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: run }, ic('play', 15), 'Executar'), h('span', { class: 'tiny faint hide-touch' }, 'Ctrl+Enter executa · a 1ª execução prepara o Python')),
         out),
       code: true,
+      init: () => footerReady(editor.value.trim().length > 0),
       getCode: () => editor.value,
       check: async () => {
         status('Verificando...');
@@ -883,7 +892,7 @@ function startSession({ title, items, mode, lessonId, unitId, interview, backHre
       navigate(backHref);
     }
   };
-  activeSession = { exit };
+  activeSession = { exit, cleanup: () => clearInterval(timerId) };
 
   const updateHeader = () => {
     progressBar.style.width = `${pct(completedCount, items.length)}%`;
@@ -945,22 +954,25 @@ function startSession({ title, items, mode, lessonId, unitId, interview, backHre
     setMain('Verificar');
     mainBtn.disabled = true;
     footerReady = (ready) => { if (mainBtn.dataset.state !== 'done') mainBtn.disabled = !ready; };
+    r.init?.();
     keyHandler = (e) => {
       const tag = document.activeElement?.tagName;
       if (r.onKey && /^[1-9]$/.test(e.key) && tag !== 'TEXTAREA' && tag !== 'INPUT') r.onKey(e.key);
       if (e.key === 'Enter' && tag !== 'TEXTAREA' && !mainBtn.disabled) { e.preventDefault(); mainBtn.click(); }
     };
 
-    const showSolutionBtn = () => put(extra, r.solution ? h('button', {
-      class: 'btn ghost sm',
-      onclick: () => { r.solution(); put(extra); if (!['review', 'interview'].includes(mode) && item.lessonId) store.recordMistake(item.lessonId, item.stepIndex); },
-    }, ic('eye', 15), 'Ver solução') : null);
     const askBtn = () => h('button', { class: 'btn ghost sm', onclick: () => openTutorDrawer(current) }, ic('help', 15), 'Perguntar ao tutor');
 
     const check = async () => {
       mainBtn.disabled = true;
       setMain('Verificando...');
-      const res = await r.check();
+      let res;
+      try {
+        res = await r.check();
+      } catch (e) {
+        res = { ok: false, error: true, message: e?.message || 'Erro inesperado ao verificar.' };
+      }
+      if (!footer.isConnected) return;
       attempts++;
       current.feedback = [res.message, res.hint].filter(Boolean).join(' ').replace(/<[^>]+>/g, '');
 
@@ -968,7 +980,7 @@ function startSession({ title, items, mode, lessonId, unitId, interview, backHre
         setMain('Verificar');
         mainBtn.disabled = false;
         put(feedback, h('div', { class: 'fb-title warn' }, ic('alert', 18), 'O código deu erro. Corrija e verifique de novo.'));
-        put(extra, attempts >= 2 && r.solution ? h('button', { class: 'btn ghost sm', onclick: () => { r.solution(); put(extra); } }, ic('eye', 15), 'Ver solução') : null, askBtn());
+        put(extra, mode !== 'checkpoint' && attempts >= 2 && r.solution ? h('button', { class: 'btn ghost sm', onclick: () => { r.solution(); put(extra, askBtn()); } }, ic('eye', 15), 'Ver solução') : null, askBtn());
         return;
       }
 
@@ -1066,7 +1078,7 @@ function startSession({ title, items, mode, lessonId, unitId, interview, backHre
       xp = passed ? 30 : 5 + correctCount;
       if (passed) {
         store.passCheckpoint(unitId, accuracy);
-        findUnit(unitId).unit.lessons.forEach((l) => store.completeLesson(l.id, 1, { silent: true, via: 'checkpoint' }));
+        findUnit(unitId)?.unit.lessons.forEach((l) => store.completeLesson(l.id, 1, { silent: true, via: 'checkpoint' }));
       }
     } else if (mode === 'interview') {
       const prob = interview;
@@ -1113,7 +1125,7 @@ function startSession({ title, items, mode, lessonId, unitId, interview, backHre
       h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => navigate(backHref) }, 'Continuar'), nextAction),
     )));
     window.scrollTo(0, 0);
-    keyHandler = (e) => { if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') navigate(backHref); };
+    keyHandler = (e) => { if (e.key === 'Enter' && !['BUTTON', 'SUMMARY', 'A'].includes(document.activeElement?.tagName)) navigate(backHref); };
   }
 
   showStep();
@@ -1125,13 +1137,16 @@ function startLesson(lessonId) {
   const { course, lesson } = found;
   if (!lessonUnlocked(course, lessonId)) { location.hash = `#/curso/${course.id}`; return; }
   if (course.id === 'db') pgWarm().catch(() => {});
-  const done = !!store.getState().completed[lessonId];
-  const items = lesson.steps.map((step) => ({ step: done ? withVariant(step) : step, lessonId, stepIndex: step.uid, courseId: course.id }));
-  startSession({ title: lesson.title, items, mode: done ? 'practice' : 'lesson', lessonId, backHref: `#/curso/${course.id}` });
+  const s = store.getState();
+  const studied = !!s.completed[lessonId] && !skippedLesson(s, lessonId);
+  const items = lesson.steps.map((step) => ({ step: studied ? withVariant(step) : step, lessonId, stepIndex: step.uid, courseId: course.id }));
+  startSession({ title: lesson.title, items, mode: studied ? 'practice' : 'lesson', lessonId, backHref: `#/curso/${course.id}` });
 }
 
 async function startCheckpoint(unitId) {
-  const { course, unit } = findUnit(unitId);
+  const found = findUnit(unitId);
+  if (!found) return;
+  const { course, unit } = found;
   const s = store.getState();
   const pendentes = unit.lessons.filter((l) => !s.completed[l.id]).length;
   if (pendentes && !await askConfirm(`O checkpoint é um teste para PULAR a unidade: se acertar 80%, as ${pendentes} lições pendentes de "${unit.title}" ficam marcadas como concluídas (aparecem como "puladas"). Para só treinar sem pular nada, use Praticar.`, { ok: 'Fazer o teste' })) return;
@@ -1155,13 +1170,13 @@ function startPractice(kind) {
     items = store.dueCards().slice(0, 10).map((c) => itemFromRef(c.lessonId, c.stepIndex)).filter(Boolean);
   } else {
     const due = store.dueCards().map((c) => itemFromRef(c.lessonId, c.stepIndex)).filter(Boolean);
-    const done = Object.entries(s.completed).sort((a, b) => a[1].at - b[1].at).map(([id]) => id);
+    const done = Object.entries(s.completed).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).map(([id]) => id);
     const pool = [];
     for (const id of (done.length ? done : [allLessons(COURSES[0])[0].id])) {
       findLesson(id)?.lesson.steps.forEach((step) => { if (EXERCISE_TYPES.has(step.type)) pool.push(itemFromRef(id, step.uid)); });
     }
     const seen = new Set(due.map((d) => `${d.lessonId}#${d.stepIndex}`));
-    items = [...due.slice(0, 4), ...shuffle(pool.slice(0, 80)).filter((p) => !seen.has(`${p.lessonId}#${p.stepIndex}`))].slice(0, 8);
+    items = [...due.slice(0, 4), ...shuffle(pool).filter((p) => !seen.has(`${p.lessonId}#${p.stepIndex}`))].slice(0, 8);
   }
   if (!items.length) { toast('Nada para revisar agora.'); location.hash = '#/praticar'; return; }
   items = items.map((it) => ({ ...it, step: withVariant(it.step) }));
@@ -1271,16 +1286,44 @@ function searchTheory(q) {
 
 function snippet(md, q) {
   const plain = md.replace(/[`*#|>~]/g, ' ').replace(/\s+/g, ' ').trim();
-  const w = norm(q).split(/\s+/).filter((x) => x.length > 1)[0] || '';
-  const i = norm(plain).indexOf(w);
-  const start = Math.max(0, i - 60);
-  let text = (start > 0 ? '…' : '') + plain.slice(start, start + 180) + (plain.length > start + 180 ? '…' : '');
-  text = esc(text);
-  for (const word of norm(q).split(/\s+/).filter((x) => x.length > 1)) {
-    const re = new RegExp(`(${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    text = text.replace(re, (m) => (norm(m) === word ? `<mark>${m}</mark>` : m));
+  const words = [...new Set(norm(q).split(/\s+/).filter((x) => x.length > 1))];
+  const normPlain = norm(plain);
+  const firstIdx = words.length ? normPlain.indexOf(words[0]) : -1;
+  const start = Math.max(0, (firstIdx < 0 ? 0 : firstIdx) - 60);
+  const slice = plain.slice(start, start + 180);
+  const normSlice = norm(slice);
+  // Mapeia cada caractere de normSlice de volta à posição em slice (para suportar acentos sem corromper HTML)
+  const map = [];
+  for (let i = 0; i < slice.length; i++) {
+    const n = norm(slice[i]);
+    for (let k = 0; k < n.length; k++) map.push(i);
   }
-  return text;
+  const ranges = [];
+  for (const w of words) {
+    let from = 0;
+    while (from < normSlice.length) {
+      const idx = normSlice.indexOf(w, from);
+      if (idx < 0) break;
+      const s = map[idx];
+      const e = (map[idx + w.length - 1] ?? s) + 1;
+      ranges.push([s, e]);
+      from = idx + w.length;
+    }
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of ranges) {
+    if (!merged.length || r[0] > merged[merged.length - 1][1]) merged.push([...r]);
+    else merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], r[1]);
+  }
+  let out = start > 0 ? '…' : '';
+  let pos = 0;
+  for (const [s, e] of merged) {
+    out += esc(slice.slice(pos, s)) + `<mark>${esc(slice.slice(s, e))}</mark>`;
+    pos = e;
+  }
+  out += esc(slice.slice(pos)) + (plain.length > start + 180 ? '…' : '');
+  return out;
 }
 
 function openTheory(it) {
@@ -1319,7 +1362,7 @@ function viewDoubts() {
       chatPanel({ suggestions: SUGGESTIONS }),
     ),
   );
-  setTimeout(() => input.focus(), 50);
+  setTimeout(() => { if (input.isConnected) input.focus(); }, 50);
 }
 
 // ─────────────────────────────────────────── CHAT DO TUTOR
@@ -1340,59 +1383,87 @@ function chatPanel({ suggestions = [], context = '' } = {}) {
     log.scrollTop = log.scrollHeight;
   };
 
+  const modeLine = h('div', { class: 'tiny faint' });
+  const refreshModeLine = () => {
+    tutorMode().then((m) => {
+      if (m) put(modeLine, `Respondendo com ${activeLabel(m)} · `, h('a', { href: '#/perfil', class: 'link-btn tiny' }, 'trocar IA'));
+      else put(modeLine);
+    });
+  };
+  refreshModeLine();
+
   const ask = async (text) => {
     if (!text.trim() || busy) return;
     busy = true;
     send.disabled = true;
     const content = conversation.length === 0 && context ? `${context}\n\nDúvida do aluno: ${text}` : text;
-    conversation.push({ role: 'user', content, display: text });
+    const userMsg = { role: 'user', content, display: text };
     const reply = { role: 'assistant', content: '' };
-    conversation.push(reply);
+    conversation.push(userMsg, reply);
     if (conversation.length === 2) put(wrap, ...chatChildren()); // some as sugestões, mostra "Nova conversa"
     renderLog();
     const bubble = log.lastChild;
     let raf = 0;
-    controller = new AbortController();
+    const myCtrl = new AbortController();
+    controller = myCtrl;
     try {
       await askTutor(conversation.slice(0, -1).map(({ role, content: c }) => ({ role, content: c })), {
-        signal: controller.signal,
+        signal: myCtrl.signal,
         onText: (full) => {
+          if (controller !== myCtrl) return;
           reply.content = full;
           cancelAnimationFrame(raf);
-          raf = requestAnimationFrame(() => { put(bubble, h('div', { class: 'md', html: renderMarkdown(full) })); log.scrollTop = log.scrollHeight; });
+          raf = requestAnimationFrame(() => {
+            if (controller !== myCtrl) return;
+            put(bubble, h('div', { class: 'md', html: renderMarkdown(full) }));
+            log.scrollTop = log.scrollHeight;
+          });
         },
       });
+      cancelAnimationFrame(raf);
+      if (controller !== myCtrl) return;
+      renderLog();
       checkAchievements();
     } catch (e) {
-      if (!reply.content) conversation.splice(-2, 2); // descarta a pergunta sem resposta
+      cancelAnimationFrame(raf);
+      if (controller !== myCtrl) return;
+      if (!reply.content) {
+        const idx = conversation.indexOf(userMsg);
+        if (idx >= 0) conversation.splice(idx, 2); // descarta a pergunta sem resposta
+      }
       renderLog();
-      log.append(h('div', { class: 'msg err' }, e.message));
-      if (e.code === 'setup') put(wrap, tutorSettings({ compact: true, onDone: () => { put(wrap, ...chatChildren()); renderLog(); } }));
+      if (e.code !== 'abort') {
+        log.append(h('div', { class: 'msg err' }, e.message));
+        log.scrollTop = log.scrollHeight;
+      }
+      if (e.code === 'setup') put(wrap, tutorSettings({ compact: true, onDone: () => { refreshModeLine(); put(wrap, ...chatChildren()); renderLog(); } }));
     } finally {
-      busy = false;
-      send.disabled = false;
-      renderLog();
+      cancelAnimationFrame(raf);
+      if (controller === myCtrl) {
+        busy = false;
+        send.disabled = false;
+        controller = null;
+      }
     }
   };
 
   send.onclick = () => { const t = ta.value; ta.value = ''; ask(t); };
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send.click(); } });
 
-  const modeLine = h('div', { class: 'tiny faint' });
-  tutorMode().then((m) => { if (m) put(modeLine, `Respondendo com ${activeLabel(m)} · `, h('a', { href: '#/perfil', class: 'link-btn tiny' }, 'trocar IA')); });
   const chatChildren = () => [
     modeLine,
     conversation.length ? h('div', { class: 'spread' }, h('span', { class: 'tiny faint' }, 'As respostas podem conter erros. Confira no app.'),
-      h('button', { class: 'btn ghost sm', onclick: () => { controller?.abort(); conversation = []; renderLog(); put(wrap, ...chatChildren()); } }, ic('reset', 14), 'Nova conversa')) : null,
+      h('button', { class: 'btn ghost sm', onclick: () => { const c = controller; controller = null; c?.abort(); busy = false; send.disabled = false; conversation = []; renderLog(); put(wrap, ...chatChildren()); } }, ic('reset', 14), 'Nova conversa')) : null,
     log,
     !conversation.length && suggestions.length ? h('div', { class: 'suggestions' }, suggestions.map((sug) => h('button', { onclick: () => ask(sug) }, sug))) : null,
     h('div', { class: 'chat-input' }, ta, send),
   ];
 
   tutorMode().then((mode) => {
-    if (!mode) put(wrap, tutorSettings({ compact: true, onDone: () => { put(wrap, ...chatChildren()); renderLog(); } }));
+    if (!mode) put(wrap, tutorSettings({ compact: true, onDone: () => { refreshModeLine(); put(wrap, ...chatChildren()); renderLog(); } }));
     else { put(wrap, ...chatChildren()); renderLog(); }
   });
+  wrap.abort = () => { const c = controller; controller = null; c?.abort(); busy = false; send.disabled = false; };
   return wrap;
 }
 
@@ -1431,10 +1502,10 @@ function tutorSettings({ onDone = null, compact = false } = {}) {
     const activate = async () => {
       persist();
       if (!isConfigured(sel)) { put(status, h('span', { style: { color: 'var(--bad)' } }, p.editableBase ? 'Informe o endereço da API.' : 'Cole a chave de API.')); return; }
-      store.setTutorProvider(sel);
       put(status, h('span', { class: 'loading faint' }, 'Testando conexão...'));
       try {
         await testConnection(sel);
+        store.setTutorProvider(sel);
         put(status, h('span', { style: { color: 'var(--good)' } }, `Conectado: ${activeLabel(sel)}`));
         toast(`Tutor ativado com ${p.name}`);
         setTimeout(() => onDone?.(), 600);
@@ -1471,18 +1542,19 @@ function tutorSettings({ onDone = null, compact = false } = {}) {
 
 function openTutorDrawer(cur, preset = '') {
   const prevKey = keyHandler;
-  const close = () => { ov.remove(); keyHandler = prevKey; overlayClose = null; };
   conversation = [];
   const context = cur ? contextFromStep(cur.step, { code: cur.renderer?.getCode?.(), feedback: cur.feedback }) : '';
   const suggestions = cur
     ? (cur.step.type === 'theory' ? ['Pode explicar com outro exemplo?', 'Onde isso é usado no dia a dia?'] : ['Me dê uma dica sem entregar a resposta', 'Por que minha resposta está errada?', 'Explique o conceito por trás deste exercício'])
     : (preset ? [preset] : SUGGESTIONS.slice(0, 3));
+  const panel = chatPanel({ suggestions, context });
+  const close = () => { panel.abort?.(); ov.remove(); keyHandler = prevKey; overlayClose = null; };
   const ov = h('div', { class: 'drawer', onclick: (e) => { if (e.target === ov || e.target.classList.contains('drawer-spacer')) close(); } },
     h('div', { class: 'drawer-spacer' }),
     h('aside', { class: 'drawer-panel', role: 'dialog', 'aria-label': 'Tutor' },
       h('div', { class: 'spread' }, h('div', { class: 'row' }, ic('chat', 20), h('h3', {}, 'Tutor')), h('button', { class: 'icon-btn', 'aria-label': 'Fechar', onclick: close }, ic('x'))),
       cur ? h('div', { class: 'tiny faint' }, 'O tutor vê o enunciado e o seu código atual. Ele dá dicas antes de entregar a resposta.') : null,
-      chatPanel({ suggestions, context }),
+      panel,
     ));
   keyHandler = (e) => { if (e.key === 'Escape') close(); };
   overlayClose = close;
@@ -1511,15 +1583,16 @@ function viewPlayground(tab = 'sql') {
   const out = h('div', { class: 'output' });
   let editor;
   const runSql = async () => {
-    const db = await freshDb();
+    let db;
     try {
+      db = await freshDb();
       const results = db.exec(editor.value);
       put(out, results.length ? results.map(resultTable) : h('div', { class: 'small faint' }, 'Comando executado (sem linhas retornadas).'));
     } catch (e) {
       const hint = friendlySqlError(e.message);
       put(out, h('pre', { class: 'error' }, `Erro: ${e.message}`), hint ? hintBox(hint) : null);
     } finally {
-      db.close();
+      db?.close();
     }
   };
   const runPy = async () => {
@@ -1557,9 +1630,9 @@ function weeklyXp(weeks = 10) {
   const now = new Date();
   const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
   for (let w = weeks - 1; w >= 0; w--) {
-    const start = new Date(monday.getTime() - w * 7 * 86400000);
+    const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - w * 7);
     let xp = 0;
-    for (let d = 0; d < 7; d++) xp += s.history[store.today(new Date(start.getTime() + d * 86400000))] || 0;
+    for (let d = 0; d < 7; d++) xp += s.history[store.today(new Date(start.getFullYear(), start.getMonth(), start.getDate() + d))] || 0;
     out.push({ label: start.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), xp });
   }
   return out;
@@ -1622,7 +1695,7 @@ function settingRow(title, desc, control) {
 }
 
 function toggle(id, label, value, onchange) {
-  return h('label', { class: 'switch', for: id }, h('input', { type: 'checkbox', id, checked: value, 'aria-label': label, onchange: (e) => onchange(e.target.checked) }), h('span', {}));
+  return h('label', { class: 'switch', for: id }, h('input', { type: 'checkbox', id, checked: value, 'aria-label': label, onchange: (e) => onchange(e.target.checked, e.target) }), h('span', {}));
 }
 
 function segmented(options, value, onchange) {
@@ -1635,8 +1708,9 @@ function viewProfile() {
   const s = store.getState();
   const lv = careerOf(s);
   const days = [];
+  const todayDate = new Date();
   for (let i = 83; i >= 0; i--) {
-    const d = store.today(new Date(Date.now() - i * 86400000));
+    const d = store.today(new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - i));
     days.push({ d, xp: s.history[d] || 0 });
   }
   const level = (xp) => (xp === 0 ? 0 : xp < 20 ? 1 : xp < 50 ? 2 : xp < 100 ? 3 : 4);
@@ -1710,16 +1784,21 @@ function viewProfile() {
           h('input', {
             type: 'time', 'aria-label': 'Horário do lembrete', value: `${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`,
             onchange: async (e) => {
+              if (!e.target.value) return;
               const [hh, mm] = e.target.value.split(':').map(Number);
+              if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
               store.setReminder({ hour: hh, minute: mm });
               if (store.getState().reminder.enabled) await platform.scheduleReminder(store.getState().reminder);
             },
           }),
-          toggle('set-reminder', 'Lembrete diário', r.enabled, async (v) => {
-            const ok = await platform.scheduleReminder({ ...r, enabled: v });
+          toggle('set-reminder', 'Lembrete diário', r.enabled, async (v, inputEl) => {
+            const cur = store.getState().reminder;
+            const ok = await platform.scheduleReminder({ ...cur, enabled: v });
             store.setReminder({ enabled: v && ok });
-            if (v && !ok) toast('Permita as notificações do Datum nas configurações do sistema.', 'bad');
-            else if (v) toast(`Lembrete às ${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}`, '', 'bell');
+            if (v && !ok) {
+              if (inputEl) inputEl.checked = false;
+              toast('Permita as notificações do Datum nas configurações do sistema.', 'bad');
+            } else if (v) toast(`Lembrete às ${String(cur.hour).padStart(2, '0')}:${String(cur.minute).padStart(2, '0')}`, '', 'bell');
           }))) : null,
       )),
 
@@ -1760,6 +1839,7 @@ function viewProfile() {
                   if (!await askConfirm('Substituir o progresso deste aparelho pelo do código?', { ok: 'Substituir', danger: true })) return;
                   store.importCode(ta.value);
                   store.migrateStepRefs(migrateRef);
+                  applyTheme();
                   toast('Progresso importado');
                   viewProfile();
                 } catch (e) { toast(e.message, 'bad'); }
@@ -1934,13 +2014,18 @@ function updatesCard() {
             if (stage === 'appimage') { prog.lastChild.textContent = 'O pacote não pôde ser instalado; baixando a versão AppImage...'; return; }
             prog.lastChild.textContent = total ? `Baixando ${fmtMB(got)} de ${fmtMB(total)}` : `Baixando ${fmtMB(got)}`;
           });
-          const res = await up.install();
-          off();
+          let res;
+          try {
+            res = await up.install();
+          } catch (e) {
+            res = { ok: false, message: e?.message || 'Não foi possível atualizar.' };
+          } finally {
+            off();
+          }
           if (res.installing) { prog.lastChild.textContent = 'Instalando... o Datum vai fechar e abrir de novo na versão nova.'; return; }
           if (!res.ok) { toast(res.message || 'Não foi possível atualizar.', 'bad'); btn.disabled = false; prog.style.display = 'none'; }
         } else {
-          await up.install();
-          btn.disabled = false;
+          try { await up.install(); } finally { btn.disabled = false; }
         }
       },
     }, ic('download', 15), label);
@@ -1956,7 +2041,8 @@ function updatesCard() {
       onclick: async (e) => {
         e.currentTarget.disabled = true;
         put(status, h('p', { class: 'small faint loading' }, 'Procurando versões novas...'));
-        showInfo(await up.check());
+        try { showInfo(await up.check()); }
+        catch (err) { showInfo({ error: err?.message || 'Não foi possível verificar atualizações.' }); }
       },
     }, ic('repeat', 15), text));
   }
@@ -1993,10 +2079,12 @@ document.addEventListener('keydown', (e) => keyHandler?.(e));
 
 function route() {
   cancelPython();
-  keyHandler = null;
-  footerReady = () => {};
+  cancelPg();
+  activeSession?.cleanup?.();
   activeSession = null;
   overlayClose?.();
+  keyHandler = null;
+  footerReady = () => {};
   document.querySelectorAll('.drawer, .modal-backdrop').forEach((n) => n.remove());
   const [, view, arg] = location.hash.replace(/^#/, '').split('/');
   switch (view) {
@@ -2006,7 +2094,7 @@ function route() {
     case 'entrevistas': case 'entrevista': return viewInterviews(arg === 'python' ? 'python' : 'sql');
     case 'duvidas': return viewDoubts();
     case 'conquistas': return viewAchievements();
-    case 'playground': return viewPlayground(arg || 'sql');
+    case 'playground': return viewPlayground(arg === 'python' ? 'python' : 'sql');
     case 'perfil': return viewProfile();
     default: return viewHome();
   }

@@ -100,7 +100,7 @@ export function compareResults(got, expected, ordered, userSql = '') {
   const b = normRows(expected, ordered);
   if (a.every((r, i) => r === b[i])) return { ok: true };
 
-  if (ordered && gotRows.join() === expRows.join()) {
+  if (ordered && gotRows.every((r, i) => r === expRows[i])) {
     return {
       ok: false,
       reason: 'Os dados estão certos, mas a <b>ordem</b> das linhas não.',
@@ -110,9 +110,9 @@ export function compareResults(got, expected, ordered, userSql = '') {
   // descobre QUAIS colunas diferem comparando cada coluna como multiconjunto
   const colDiff = [];
   for (let c = 0; c < expected.columns.length; c++) {
-    const g = got.values.map((r) => normValue(r[c])).sort().join('|');
-    const e = expected.values.map((r) => normValue(r[c])).sort().join('|');
-    if (g !== e) colDiff.push(c);
+    const g = got.values.map((r) => normValue(r[c])).sort();
+    const e = expected.values.map((r) => normValue(r[c])).sort();
+    if (g.some((v, i) => v !== e[i])) colDiff.push(c);
   }
   let hint = '';
   if (colDiff.length) {
@@ -126,7 +126,8 @@ export function compareResults(got, expected, ordered, userSql = '') {
     if (nullGot !== nullExp) {
       hint += nullGot > nullExp ? ' Você tem NULLs onde deveria haver valores — talvez <code>COALESCE</code>.' : ' O esperado tem NULLs que você não tem — cuidado com <code>COUNT(*)</code> × <code>COUNT(coluna)</code> e com JOINs.';
     } else if (gv.every((v) => typeof v === 'number') && ev.every((v) => typeof v === 'number')) {
-      const close = gv.slice().sort((x, y) => x - y).every((v, i) => Math.abs(v - ev.slice().sort((x, y) => x - y)[i]) < 1);
+      const evSorted = ev.slice().sort((x, y) => x - y);
+      const close = gv.slice().sort((x, y) => x - y).every((v, i) => Math.abs(v - evSorted[i]) < 1);
       if (close) hint += ' Os números estão quase iguais: confira o <b>arredondamento</b> (<code>ROUND</code>) ou divisão inteira.';
       else if (/ \* |SUM\(/.test(sqlU) || /AVG\(/.test(sqlU)) hint += ' Confira o cálculo: a fórmula, a agregação (<code>SUM</code>/<code>AVG</code>/<code>COUNT</code>) e se um JOIN está duplicando valores.';
     }
