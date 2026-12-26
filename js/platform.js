@@ -107,12 +107,16 @@ export function exitApp() {
   plugin('App')?.exitApp();
 }
 
-// ───────────── barra de status (Android)
+// ───────────── barras do sistema (Android)
+// Fundo igual ao --bg do celular e ícones legíveis nos dois temas.
+// O plugin próprio SystemBars cobre status + navegação + fundo da janela
+// (Android 15 edge-to-edge); o StatusBar do Capacitor fica como reforço.
 export function styleStatusBar(dark) {
+  plugin('SystemBars')?.setTheme({ dark }).catch(() => {});
   const sb = plugin('StatusBar');
   if (!sb) return;
   sb.setStyle({ style: dark ? 'DARK' : 'LIGHT' }).catch(() => {});
-  sb.setBackgroundColor({ color: dark ? '#0f1115' : '#f6f5f1' }).catch(() => {});
+  sb.setBackgroundColor({ color: dark ? '#000000' : '#f6f5f1' }).catch(() => {});
 }
 
 // ───────────── copiar texto (backup)
