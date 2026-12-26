@@ -70,7 +70,7 @@ function applyTheme() {
   const t = store.getState().settings.theme || 'dark';
   document.documentElement.dataset.theme = t;
   const dark = t === 'dark' || (t === 'system' && !window.matchMedia('(prefers-color-scheme: light)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1115' : '#f6f5f1');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#f6f5f1');
   platform.styleStatusBar(dark);
 }
 
@@ -146,8 +146,16 @@ function courseProgress(course) {
   const list = allLessons(course);
   const done = list.filter((l) => s.completed[l.id]).length;
   const skipped = list.filter((l) => s.completed[l.id] && skippedLesson(s, l.id)).length;
-  return { done, skipped, studied: done - skipped, total: list.length, pct: pct(done, list.length) };
+  const studied = done - skipped;
+  // Percentual principal em TODAS as telas: lições estudadas sobre o total.
+  // Lições puladas (checkpoint) aparecem separadas e não inflam o número.
+  return { done, skipped, studied, total: list.length, pct: pct(studied, list.length), skippedPct: pct(skipped, list.length) };
 }
+
+// Barra de progresso da trilha: trecho sólido = estudado, trecho hachurado = pulado.
+const progressBar = (p, cls = '') => h('div', { class: `progress ${cls}`, role: 'img', 'aria-label': `${p.pct}% estudado${p.skipped ? `, ${p.skipped} lições puladas` : ''}` },
+  h('div', { class: 'bar', style: { width: `${p.pct}%` } }),
+  p.skipped ? h('div', { class: 'bar skipped-bar', style: { width: `${p.skippedPct}%` } }) : null);
 
 const lessonCounts = (lesson) => ({
   theory: lesson.steps.filter((s) => s.type === 'theory' || s.type === 'example').length,
@@ -217,7 +225,7 @@ function sideTracks() {
   const s = store.getState();
   return h('div', { class: 'side-tracks' }, h('span', { class: 'eyebrow' }, 'Trilhas'),
     COURSES.map((c) => h('a', { href: `#/curso/${c.id}`, class: location.hash.startsWith(`#/curso/${c.id}`) ? 'active' : '', title: c.title },
-      h('span', {}, TRACK_DIR[c.id] || `${c.id}/`), h('span', { class: 'pct' }, `${trackCareer(s, c.id).pct}%`))));
+      h('span', {}, TRACK_DIR[c.id] || `${c.id}/`), h('span', { class: 'pct' }, `${courseProgress(c).pct}%`))));
 }
 
 function levelMini() {
@@ -250,8 +258,43 @@ function topbar() {
 }
 
 function bottomNav(active) {
-  return h('nav', { class: 'bottom-nav', 'aria-label': 'Navegação' },
-    NAV.filter((n) => !n.desktopOnly).map((n) => h('a', { href: n.href, class: n.id === active ? 'active' : '' }, ic(n.icon, 21), h('span', {}, n.label))));
+  const items = NAV.filter((n) => !n.desktopOnly);
+  const idx = Math.max(0, items.findIndex((n) => n.id === active));
+  const indicator = h('span', { class: 'nav-indicator', 'aria-hidden': 'true' });
+  const nav = h('nav', { class: 'bottom-nav', 'aria-label': 'Navegação', style: { '--nav-i': idx, '--nav-n': items.length } },
+    indicator,
+    items.map((n) => h('a', { href: n.href, class: n.id === active ? 'active' : '' }, ic(n.icon, 21), h('span', {}, n.label))));
+  // Arrastar o indicador (estilo Marginália/Honor): segue o dedo, estica e encaixa no destino.
+  let drag = null;
+  nav.addEventListener('pointerdown', (e) => {
+    const r = nav.getBoundingClientRect();
+    drag = { x0: e.clientX, w: r.width / items.length, left: r.left, moved: false };
+  });
+  nav.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x0;
+    if (Math.abs(dx) > 8) drag.moved = true;
+    if (!drag.moved) return;
+    nav.classList.add('dragging');
+    const pos = Math.min(items.length - 1, Math.max(0, (e.clientX - drag.left) / drag.w - 0.5));
+    const stretch = 1 + Math.min(0.35, Math.abs(dx) / 220);
+    indicator.style.transform = `translateX(${pos * 100}%) scaleX(${stretch})`;
+  });
+  const endDrag = (e) => {
+    if (!drag) return;
+    const wasDrag = drag.moved;
+    const pos = Math.round(Math.min(items.length - 1, Math.max(0, (e.clientX - drag.left) / drag.w - 0.5)));
+    drag = null;
+    nav.classList.remove('dragging');
+    indicator.style.transform = '';
+    if (wasDrag) {
+      nav.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
+      if (items[pos] && items[pos].id !== active) navigate(items[pos].href);
+    }
+  };
+  nav.addEventListener('pointerup', endDrag);
+  nav.addEventListener('pointercancel', endDrag);
+  return nav;
 }
 
 function demoBar() {
@@ -296,8 +339,9 @@ function trackCard(c) {
   return h('a', { class: 'card track-card', href: `#/curso/${c.id}`, style: { '--track': trackVar(c.id) } },
     h('div', { class: 'spread' }, h('span', { class: 'track-icon' }, ic(c.icon, 21)), h('span', { class: 'badge', title: 'Seu cargo nesta trilha' }, trackCareer(store.getState(), c.id).rank)),
     h('div', { class: 'stack', style: { gap: '4px' } }, h('h3', {}, c.title), h('p', { class: 'small muted clamp-3' }, c.description)),
-    h('div', { class: 'spread tiny faint' }, h('span', {}, `${p.done}/${p.total} lições${p.skipped ? ` (${p.skipped} puladas)` : ''}`), h('span', { class: 'num' }, `${p.pct}%`)),
-    h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: `${p.pct}%` } })),
+    h('div', { class: 'spread tiny faint track-counts' }, h('span', {}, `${p.studied}/${p.total} lições estudadas${p.skipped ? ` · ${p.skipped} puladas` : ''}`), h('span', { class: 'num track-pct-inline' }, `${p.pct}%`)),
+    h('span', { class: 'num track-pct', 'aria-hidden': 'true' }, `${p.pct}%`),
+    progressBar(p),
     h('div', { class: 'track-meta' },
       h('span', {}, ic('layers', 14), `${new Set(c.units.map((u) => u.level)).size} níveis`),
       h('span', {}, ic('book', 14), `${n.lessons} lições`),
@@ -313,14 +357,22 @@ function viewHome() {
   const next = nextLesson();
   const dateStr = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  const totalStudied = COURSES.reduce((a, c) => a + courseProgress(c).studied, 0);
+  const totalLessonsHome = COURSES.reduce((a, c) => a + courseProgress(c).total, 0);
   page('home',
     h('div', { class: 'hello' },
-      h('div', { class: 'page-head' }, h('span', { class: 'eyebrow' }, `// ${dateStr}`), h('h1', {}, s.xp === 0 ? 'Bem-vindo ao Datum' : 'Bom te ver de volta', h('span', { class: 'accent-dot' }, '.')),
-        h('p', { class: 'muted' }, 'SQL, Python, estatística, bancos de dados, Tableau e experimentação: teoria completa, muita prática e correção na hora.')),
+      h('div', { class: 'page-head' }, h('span', { class: 'eyebrow' }, `// ${dateStr}`),
+        h('h1', { class: 'hello-title' }, s.xp === 0 ? 'Bem-vindo ao Datum' : 'Bom te ver de volta', h('span', { class: 'accent-dot' }, '.')),
+        h('h1', { class: 'mesa-title' }, 'Hoje.'),
+        h('p', { class: 'muted hello-desc' }, 'SQL, Python, estatística, bancos de dados, Tableau e experimentação: teoria completa, muita prática e correção na hora.')),
       h('div', { class: 'goal card flat', style: { padding: '12px 16px' } },
         h('div', { class: 'ring', style: { '--p': goalPct } }, h('span', {}, `${goalPct}%`)),
         h('div', {}, h('div', { class: 'small', style: { fontWeight: 600 } }, 'Meta do dia'), h('div', { class: 'small muted num' }, `${s.daily.xp} de ${s.dailyGoal} XP`))),
     ),
+    h('div', { class: 'mesa-balloons' },
+      h('a', { class: 'balloon', href: '#/perfil' }, h('strong', {}, `${goalPct}%`), h('span', {}, `meta do dia · ${s.daily.xp}/${s.dailyGoal} XP`)),
+      h('a', { class: 'balloon', href: '#/praticar' }, h('strong', {}, due), h('span', {}, due === 1 ? 'revisão para hoje' : 'revisões para hoje')),
+      h('a', { class: 'balloon', href: '#/perfil' }, h('strong', {}, `${totalStudied}/${totalLessonsHome}`), h('span', {}, 'lições estudadas'))),
     h('div', { class: 'home-grid' },
       h('div', { class: 'stack', style: { gap: '20px' } },
         next ? h('section', { class: 'card continue', style: { '--track': trackVar(next.course.id) } },
@@ -374,7 +426,7 @@ function viewCourse(courseId) {
         h('div', { class: 'unit-head' },
           h('span', { class: 'unit-num' }, String(ui + 1).padStart(2, '0')),
           h('div', {}, h('h3', {}, unit.title), h('p', { class: 'small muted' }, unit.description)),
-          h('span', { class: 'small faint num' }, `${doneCount}/${unit.lessons.length}`)),
+          h('span', { class: 'small faint num' }, `${doneCount - puladas.length}/${unit.lessons.length} estudadas`)),
         puladas.length ? h('div', { class: 'skip-note small' },
           ic('flag', 14),
           h('span', {}, `${puladas.length} ${puladas.length === 1 ? 'lição marcada' : 'lições marcadas'} como concluída${puladas.length === 1 ? '' : 's'} sem estudar (checkpoint aprovado${puladas.some((l) => s.completed[l.id].via === 'professor') ? ' ou "desbloquear tudo"' : ''}).`),
@@ -421,28 +473,29 @@ function viewCourse(courseId) {
           return h('div', { class: 'track-role' },
             h('span', { class: 'eyebrow' }, 'Seu cargo nesta trilha'),
             h('strong', {}, tc.title),
-            h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: `${Math.round(tc.progress * 100)}%` } })),
-            h('span', { class: 'tiny faint' }, tc.next ? `${tc.pct}% da trilha estudada · faltam ${tc.toNext} ${tc.toNext === 1 ? 'ponto' : 'pontos'} para ${tc.next}` : 'Topo da trilha alcançado'));
+            progressBar(p),
+            h('span', { class: 'tiny faint' }, `${p.pct}% das lições estudadas · ${tc.pts}/${tc.total} pontos${tc.next ? ` · faltam ${tc.toNext} ${tc.toNext === 1 ? 'ponto' : 'pontos'} para ${tc.next}` : ' · topo da trilha'}`));
         })(),
         h('div', { class: 'stat-row' },
           h('div', {}, h('strong', {}, new Set(course.units.map((u) => u.level)).size), h('span', {}, 'níveis')),
-          h('div', {}, h('strong', {}, `${p.done}/${p.total}`), h('span', {}, p.skipped ? `lições (${p.skipped} puladas)` : 'lições')),
+          h('div', {}, h('strong', {}, `${p.studied}/${p.total}`), h('span', {}, p.skipped ? `lições estudadas (${p.skipped} puladas)` : 'lições estudadas')),
           h('div', {}, h('strong', {}, n.theory), h('span', {}, 'cards de teoria')),
           h('div', {}, h('strong', {}, n.practice), h('span', {}, 'exercícios práticos')),
-          h('div', {}, h('strong', {}, `${p.pct}%`), h('span', {}, 'concluído'))),
-        h('div', { class: 'progress lg' }, h('div', { class: 'bar', style: { width: `${p.pct}%` } })),
+          h('div', {}, h('strong', {}, `${p.pct}%`), h('span', {}, 'estudado'))),
+        progressBar(p, 'lg'),
       ),
     ),
     TRACK_LEVELS.map((lv) => {
       const units = course.units.map((u, ui) => ({ u, ui })).filter(({ u }) => u.level === lv.id);
       if (!units.length) return null;
       const lessons = units.flatMap(({ u }) => u.lessons);
-      const done = lessons.filter((l) => s.completed[l.id]).length;
+      const done = lessons.filter((l) => s.completed[l.id] && !skippedLesson(s, l.id)).length;
+      const skippedLv = lessons.filter((l) => s.completed[l.id] && skippedLesson(s, l.id)).length;
       return h('section', { class: 'level-section', style: { '--track': trackVar(course.id) } },
         h('div', { class: 'level-title' },
           h('span', { class: 'level-badge' }, `Nível ${lv.id}`),
           h('div', { style: { minWidth: '0' } }, h('h2', {}, levelName(course.id, lv.id)), h('p', { class: 'small muted' }, LEVEL_DESC[course.id][lv.id])),
-          h('div', { class: 'level-prog' }, h('span', { class: 'small faint num' }, `${done}/${lessons.length}`), h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: `${pct(done, lessons.length)}%` } })))),
+          h('div', { class: 'level-prog' }, h('span', { class: 'small faint num' }, `${done}/${lessons.length} estudadas`), progressBar({ pct: pct(done, lessons.length), skipped: skippedLv, skippedPct: pct(skippedLv, lessons.length) }))),
         units.map(({ u, ui }) => unitCard(u, ui)));
     }),
   );
@@ -1733,14 +1786,17 @@ function viewProfile() {
         h('span', { class: 'tiny faint' }, 'O cargo sobe só com lições estudadas até o fim (cada uma vale o seu nível, de 1 a 5). Lições puladas por checkpoint, prática e revisão não promovem; prática e revisão dão XP.'))),
     h('section', { class: 'card' },
       h('div', { class: 'card-title' }, h('h3', {}, 'Cargo por trilha'), h('span', { class: 'tiny faint' }, 'pelo que você estudou em cada curso')),
-      h('div', { class: 'role-grid' }, trackCareers(s).map((tc) => h('a', { class: 'role-card', href: `#/curso/${tc.courseId}`, style: { '--track': trackVar(tc.courseId) } },
-        h('span', { class: 'eyebrow' }, tc.area),
-        h('strong', {}, tc.rank),
-        h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: `${Math.round(tc.progress * 100)}%` } })),
-        h('span', { class: 'tiny faint' }, tc.next ? `${tc.pct}% estudado · próximo: ${tc.next}` : `${tc.pct}% estudado · topo`))))),
+      h('div', { class: 'role-grid' }, trackCareers(s).map((tc) => {
+        const p = courseProgress(COURSES.find((c) => c.id === tc.courseId));
+        return h('a', { class: 'role-card', href: `#/curso/${tc.courseId}`, style: { '--track': trackVar(tc.courseId) } },
+          h('span', { class: 'eyebrow' }, tc.area),
+          h('strong', {}, tc.rank),
+          progressBar(p),
+          h('span', { class: 'tiny faint' }, `${p.pct}% das lições estudadas · ${tc.pts}/${tc.total} pontos${tc.next ? ` · próximo: ${tc.next}` : ' · topo'}`));
+      }))),
     h('div', { class: 'tiles' },
-      h('div', { class: 'card tile' }, h('strong', {}, `${Object.keys(s.completed).length}/${totalLessons}`), h('span', {}, (() => { const n = COURSES.reduce((acc, c) => acc + courseProgress(c).skipped, 0); return n ? `lições concluídas (${n} puladas)` : 'lições concluídas'; })())),
-      h('div', { class: 'card tile' }, h('strong', {}, `${accuracy}%`), h('span', {}, `de acerto em ${s.totals.answered} respostas`)),
+      h('div', { class: 'card tile' }, h('strong', {}, `${COURSES.reduce((a, c) => a + courseProgress(c).studied, 0)}/${totalLessons}`), h('span', {}, (() => { const n = COURSES.reduce((acc, c) => acc + courseProgress(c).skipped, 0); return n ? `lições estudadas (${n} puladas, fora da conta)` : 'lições estudadas'; })())),
+      h('div', { class: 'card tile' }, h('strong', {}, s.totals.answered ? `${accuracy}%` : '—'), h('span', {}, s.totals.answered ? `de acerto em ${s.totals.answered} respostas${s.totals.answered < 20 ? ' · amostra pequena, ainda não conclua nada' : ''}` : 'de acerto · nenhuma resposta ainda')),
       h('div', { class: 'card tile' }, h('strong', {}, s.totals.theoryRead), h('span', {}, 'cards de teoria estudados')),
       h('div', { class: 'card tile' }, h('strong', {}, `${ivSolved}/${INTERVIEW.length}`), h('span', {}, 'problemas de entrevista'))),
     h('div', { class: 'grid-2' },
@@ -1750,13 +1806,13 @@ function viewProfile() {
         h('details', { class: 'panel', style: { marginTop: '10px' } }, h('summary', {}, ic('table', 15), 'Ver como tabela'),
           h('div', { class: 'panel-body' }, h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Semana de'), h('th', {}, 'XP'))), h('tbody', {}, weeks.map((w) => h('tr', {}, h('td', {}, w.label), h('td', {}, w.xp))))))))),
       h('section', { class: 'card' },
-        h('div', { class: 'card-title' }, h('h3', {}, 'Progresso por trilha'), h('span', { class: 'tiny faint' }, 'lições concluídas')),
+        h('div', { class: 'card-title' }, h('h3', {}, 'Progresso por trilha'), h('span', { class: 'tiny faint' }, 'lições estudadas · hachurado = puladas')),
         COURSES.map((c) => {
           const p = courseProgress(c);
           return h('div', { class: 'hbar', style: { '--track': trackVar(c.id) } },
             h('span', { class: 'track-chip', style: { color: 'var(--ink)' } }, h('span', { class: 'dot' }), TRACK_SHORT[c.id] || c.title),
-            h('div', { class: 'track' }, h('div', { class: 'fillbar', style: { width: `${p.pct}%` } })),
-            h('span', { class: 'small num', style: { textAlign: 'right' } }, `${p.done}/${p.total}`));
+            h('div', { class: 'track' }, h('div', { class: 'fillbar', style: { width: `${p.pct}%` } }), p.skipped ? h('div', { class: 'fillbar skipped-bar', style: { width: `${p.skippedPct}%` } }) : null),
+            h('span', { class: 'small num', style: { textAlign: 'right' } }, `${p.pct}% · ${p.studied}/${p.total}`));
         }),
         h('div', { class: 'card-title', style: { marginTop: '18px' } }, h('h3', {}, 'Acerto nas respostas'), h('span', { class: 'tiny faint' }, 'qualidade, não quantidade')),
         h('p', { class: 'tiny faint', style: { margin: '0 0 6px' } }, 'Porcentagem de exercícios acertados na 1ª tentativa (lições, práticas e revisões). Não indica quanto do curso você concluiu.'),
@@ -1764,7 +1820,7 @@ function viewProfile() {
           const t = s.topics[c.id] || { correct: 0, answered: 0 };
           return h('div', { class: 'spread small', style: { padding: '3px 0' } },
             h('span', { class: 'muted' }, TRACK_SHORT[c.id] || c.title),
-            h('span', { class: 'num' }, t.answered ? `${pct(t.correct, t.answered)}% de ${t.answered} respostas` : '—'));
+            h('span', { class: 'num' }, t.answered ? `${pct(t.correct, t.answered)}% de ${t.answered} respostas${t.answered < 20 ? ' · amostra pequena' : ''}` : '—'));
         }),
         h('div', { class: 'card-title', style: { marginTop: '18px' } }, h('h3', {}, 'Atividade'), h('span', { class: 'tiny faint' }, `${store.daysStudied()} dias estudados`)),
         h('div', { class: 'heatmap', role: 'img', 'aria-label': 'Atividade diária nas últimas 12 semanas' }, days.map((d) => h('div', { class: `cell l${level(d.xp)}`, title: `${d.d}: ${d.xp} XP` }))))),
