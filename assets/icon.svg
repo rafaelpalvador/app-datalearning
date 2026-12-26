@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Datum · símbolo "Sinal": um eixo com um ponto de dado subindo -->
-  <rect width="1024" height="1024" rx="232" fill="#16181d"/>
-  <path d="M256 224 V768 H800" fill="none" stroke="#f6f5f1" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M352 672 C480 640 528 416 688 336" fill="none" stroke="#3dd6c1" stroke-width="60" stroke-linecap="round"/>
-  <circle cx="720" cy="320" r="100" fill="#f26b1d"/>
+  <!-- Datum · identidade Ink: d em dot-matrix sobre preto OLED -->
+  <rect width="1024" height="1024" rx="232" fill="#000000"/>
+  <circle cx="720" cy="200" r="42" fill="#f5f5f2"/><circle cx="720" cy="304" r="42" fill="#f5f5f2"/><circle cx="408" cy="408" r="42" fill="#f5f5f2"/><circle cx="512" cy="408" r="42" fill="#f5f5f2"/><circle cx="616" cy="408" r="42" fill="#f5f5f2"/><circle cx="720" cy="408" r="42" fill="#f5f5f2"/><circle cx="304" cy="512" r="42" fill="#f5f5f2"/><circle cx="720" cy="512" r="42" fill="#f5f5f2"/><circle cx="304" cy="616" r="42" fill="#f5f5f2"/><circle cx="720" cy="616" r="42" fill="#f5f5f2"/><circle cx="304" cy="720" r="42" fill="#f5f5f2"/><circle cx="720" cy="720" r="42" fill="#f5f5f2"/><circle cx="408" cy="824" r="42" fill="#f5f5f2"/><circle cx="512" cy="824" r="42" fill="#f5f5f2"/><circle cx="616" cy="824" r="42" fill="#f5f5f2"/><circle cx="720" cy="824" r="42" fill="#f5f5f2"/><circle cx="829" cy="824" r="39" fill="#f5f5f2"/>
 </svg>

@@ -209,8 +209,8 @@ const NAV = [
 ];
 
 // Símbolo "Sinal": um eixo com um ponto de dado subindo (a curva em ciano só aparece no tamanho grande).
-export function logoSvg(curva = false) {
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect class="lg-bg" width="64" height="64" rx="15"/><path class="lg-axis" d="M16 14 V48 H50" stroke-width="${curva ? 4 : 5}"/>${curva ? '<path class="lg-curve" d="M22 42 C30 40 33 26 43 21" stroke-width="4"/>' : ''}<circle class="lg-dot" cx="45" cy="20" r="${curva ? 6 : 7}"/></svg>`;
+export function logoSvg() {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect class="lg-bg" width="64" height="64" rx="15"/><circle class="lg-dot" cx="42" cy="11" r="2.7"/><circle class="lg-dot" cx="42" cy="18" r="2.7"/><circle class="lg-dot" cx="21" cy="25" r="2.7"/><circle class="lg-dot" cx="28" cy="25" r="2.7"/><circle class="lg-dot" cx="35" cy="25" r="2.7"/><circle class="lg-dot" cx="42" cy="25" r="2.7"/><circle class="lg-dot" cx="14" cy="32" r="2.7"/><circle class="lg-dot" cx="42" cy="32" r="2.7"/><circle class="lg-dot" cx="14" cy="39" r="2.7"/><circle class="lg-dot" cx="42" cy="39" r="2.7"/><circle class="lg-dot" cx="14" cy="46" r="2.7"/><circle class="lg-dot" cx="42" cy="46" r="2.7"/><circle class="lg-dot" cx="21" cy="53" r="2.7"/><circle class="lg-dot" cx="28" cy="53" r="2.7"/><circle class="lg-dot" cx="35" cy="53" r="2.7"/><circle class="lg-dot" cx="42" cy="53" r="2.7"/><circle class="lg-dot" cx="52" cy="53" r="2.5"/></svg>`;
 }
 const wordmark = () => h('span', { class: 'brand-name' }, APP_NAME.toLowerCase(), h('span', { class: 'accent-dot' }, '.'));
 

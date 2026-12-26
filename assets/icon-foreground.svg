@@ -1,7 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <g transform="translate(512 512) scale(0.86) translate(-522 -496)">
-    <path d="M256 224 V768 H800" fill="none" stroke="#f6f5f1" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M352 672 C480 640 528 416 688 336" fill="none" stroke="#3dd6c1" stroke-width="60" stroke-linecap="round"/>
-    <circle cx="720" cy="320" r="100" fill="#f26b1d"/>
-  </g>
+  <!-- Datum · identidade Ink: d em dot-matrix sobre preto OLED -->
+
+  <circle cx="683" cy="256" r="34" fill="#f5f5f2"/><circle cx="683" cy="341" r="34" fill="#f5f5f2"/><circle cx="427" cy="427" r="34" fill="#f5f5f2"/><circle cx="512" cy="427" r="34" fill="#f5f5f2"/><circle cx="597" cy="427" r="34" fill="#f5f5f2"/><circle cx="683" cy="427" r="34" fill="#f5f5f2"/><circle cx="341" cy="512" r="34" fill="#f5f5f2"/><circle cx="683" cy="512" r="34" fill="#f5f5f2"/><circle cx="341" cy="597" r="34" fill="#f5f5f2"/><circle cx="683" cy="597" r="34" fill="#f5f5f2"/><circle cx="341" cy="683" r="34" fill="#f5f5f2"/><circle cx="683" cy="683" r="34" fill="#f5f5f2"/><circle cx="427" cy="768" r="34" fill="#f5f5f2"/><circle cx="512" cy="768" r="34" fill="#f5f5f2"/><circle cx="597" cy="768" r="34" fill="#f5f5f2"/><circle cx="683" cy="768" r="34" fill="#f5f5f2"/><circle cx="772" cy="768" r="32" fill="#f5f5f2"/>
 </svg>

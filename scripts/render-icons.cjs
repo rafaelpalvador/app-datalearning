@@ -1,13 +1,13 @@
 // Gera todos os ícones e splashes a partir dos SVGs de assets/ (usa o Chromium do Playwright).
-// Símbolo "Sinal": eixo com um ponto de dado subindo. Fundo grafite, ponto laranja, curva ciano.
+// Identidade Ink: d em dot-matrix branco sobre preto OLED.
 // uso: node scripts/render-icons.cjs
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const RES = path.join(root, 'android/app/src/main/res');
-const GRAFITE = '#16181d';
-const NOITE = '#0f1115';
+const GRAFITE = '#000000';
+const NOITE = '#000000';
 
 const icon = fs.readFileSync(path.join(root, 'assets/icon.svg'), 'utf8');
 const fg = fs.readFileSync(path.join(root, 'assets/icon-foreground.svg'), 'utf8');

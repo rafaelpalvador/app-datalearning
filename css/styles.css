@@ -191,7 +191,7 @@ code { font-family: var(--mono); font-size: 0.88em; color: var(--code); backgrou
 .lg-bg { fill: var(--logo-bg); }
 .lg-axis { fill: none; stroke: var(--logo-ink); stroke-linecap: round; stroke-linejoin: round; }
 .lg-curve { fill: none; stroke: var(--code); stroke-linecap: round; }
-.lg-dot { fill: var(--accent); }
+.lg-dot { fill: var(--logo-ink); }
 .accent-dot { color: var(--accent); }
 .brand-name { font-family: var(--display); font-weight: 600; font-size: 1.35rem; letter-spacing: -0.03em; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -675,6 +675,35 @@ details.panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction:
   }
 }
 
+/* mesma linguagem Ink no tema claro do celular: papel claro, tinta preta,
+   dot-matrix e superfícies tonais, sem laranja saturado. Sem isto, os
+   blocos que viram pretos (cargo, indicador da navegação) ficavam com
+   texto preto sobre preto. */
+@media (max-width: 900px) {
+  :root[data-theme="light"] {
+    --accent: #16181d; --on-accent: #ffffff;
+    --accent-ink: #16181d; --accent-soft: #e9e7e0;
+    --code: #3f444d; --code-soft: #efede7;
+    --xp: #16181d;
+    --c-sql: #555b66; --c-python: #555b66; --c-stats: #555b66;
+    --c-db: #555b66; --c-tableau: #555b66; --c-exp: #555b66;
+    --logo-bg: #000000; --logo-ink: #f5f5f2;
+    --dot: 'DotGothic16', 'IBM Plex Mono', monospace;
+  }
+}
+@media (max-width: 900px) and (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --accent: #16181d; --on-accent: #ffffff;
+    --accent-ink: #16181d; --accent-soft: #e9e7e0;
+    --code: #3f444d; --code-soft: #efede7;
+    --xp: #16181d;
+    --c-sql: #555b66; --c-python: #555b66; --c-stats: #555b66;
+    --c-db: #555b66; --c-tableau: #555b66; --c-exp: #555b66;
+    --logo-bg: #000000; --logo-ink: #f5f5f2;
+    --dot: 'DotGothic16', 'IBM Plex Mono', monospace;
+  }
+}
+
 @media (max-width: 900px) {
   /* tipografia dot-matrix onde o olho bate de relance */
   .brand-name, .hello .eyebrow, .page-head h1, .section-title h2,
@@ -683,7 +712,7 @@ details.panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction:
     font-family: var(--dot, var(--display)); font-weight: 400; letter-spacing: 0.01em;
   }
   .accent-dot { color: var(--ink); }
-  .lg-dot { fill: var(--ink); }
+  .lg-dot { fill: var(--logo-ink); }
   .lg-curve { stroke: var(--ink-2); }
 
   /* superfícies tonais, sem contorno */
@@ -718,16 +747,18 @@ details.panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction:
   .progress .bar { background: var(--ink); }
   .level-badge { background: var(--surface-3); color: var(--ink); }
   .level-title .level-badge { background: var(--surface-3); color: var(--ink); }
-  .lesson-row.done .l-status { background: var(--ink); border-color: var(--ink); color: #000; }
+  .lesson-row.done .l-status { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
   .lesson-row.current .l-status { border-color: var(--ink); color: var(--ink); box-shadow: none; }
   .track-icon { background: var(--surface-2); color: var(--ink); }
   .unit-num { background: var(--surface-2); color: var(--ink-2); }
   .stars { color: var(--ink); }
-  .level-num { background: var(--ink); color: #000; border-radius: 18px; }
+  .level-num { background: var(--ink); color: var(--on-ink); border-radius: 18px; }
   .ring { background: conic-gradient(var(--ink) calc(var(--p) * 1%), var(--surface-3) 0); }
-  .heatmap .cell.l1 { background: #2c2c31; } .heatmap .cell.l2 { background: #4a4a52; }
-  .heatmap .cell.l3 { background: #8a8a93; } .heatmap .cell.l4 { background: var(--ink); }
-  .chart .bar { fill: #4a4a52; } .chart .bar.hot { fill: var(--ink); }
+  .heatmap .cell.l1 { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+  .heatmap .cell.l2 { background: color-mix(in srgb, var(--ink) 38%, transparent); }
+  .heatmap .cell.l3 { background: color-mix(in srgb, var(--ink) 65%, transparent); }
+  .heatmap .cell.l4 { background: var(--ink); }
+  .chart .bar { fill: color-mix(in srgb, var(--ink) 38%, transparent); } .chart .bar.hot { fill: var(--ink); }
 
   /* topo enxuto */
   .topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: none; }
@@ -783,7 +814,7 @@ details.panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction:
   }
   .bottom-nav.dragging .nav-indicator { transition: none; }
   .bottom-nav a { position: relative; z-index: 1; color: var(--ink-3); padding: 8px 2px 7px; border-radius: 24px; font-size: 0.64rem; }
-  .bottom-nav a.active { color: #000; }
+  .bottom-nav a.active { color: var(--on-ink); }
   .main { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
 }
 
