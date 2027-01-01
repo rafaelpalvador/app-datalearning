@@ -257,43 +257,117 @@ function topbar() {
     h('a', { class: 'badge', href: '#/perfil', style: { gap: '6px' }, title: lv.title }, h('span', { class: 'num' }, `Cargo ${lv.index}`), h('span', { style: { color: 'var(--xp)' }, class: 'num' }, `${s.xp} XP`)));
 }
 
+// Barra flutuante do celular: efeito baixo-relevo aprovado
+// (barra-exemplo-baixo-relevo.html), com os valores de CSS, filtro SVG e
+// física copiados do exemplo. Só os destinos são os reais do Datum.
+// O estado físico vive fora de bottomNav porque cada tela recria a barra;
+// sem isto, a bolha assentaria de repente ao trocar de tela no meio da viagem.
+const navGlass = {
+  bar: null, tabs: [], accent: null, pill: null, map: null, items: [], active: null,
+  current: null, down: false, x: 0, v: 0, goal: 0, lift: 0, last: 0, raf: 0,
+};
+const navChromium = navigator.userAgent.includes('Chrome');
+const navSize = () => navGlass.bar.clientWidth / navGlass.tabs.length;
+
+function navMakeMap() {
+  const w = Math.round(navSize() - 8), hgt = 56, r = hgt / 2;
+  navGlass.pill.style.width = w + 'px';
+  const c = document.createElement('canvas');
+  c.width = w; c.height = hgt;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(w, hgt);
+  for (let y = 0; y < hgt; y++) for (let px = 0; px < w; px++) {
+    const dx = px + .5 - Math.min(Math.max(px + .5, r), w - r);
+    const dy = y + .5 - r, d = Math.hypot(dx, dy) || 1;
+    const k = Math.max(0, 1 - Math.max(0, r - d) / 18) ** 2;
+    img.data.set([128 - dx / d * k * 127, 128 - dy / d * k * 127, 128, 255], (y * w + px) * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  navGlass.map.setAttribute('href', c.toDataURL());
+  navGlass.map.setAttribute('width', w);
+  navGlass.map.setAttribute('height', hgt);
+}
+
+function navDraw(s) {
+  const w = navSize() - 8;
+  const sx = 1 + navGlass.lift * .18 + s, sy = 1 + navGlass.lift * .3 - s / 2;
+  navGlass.pill.style.transform = `translateX(${navGlass.x + 4}px) scale(${sx}, ${sy})`;
+  const left = navGlass.x + 4 - w * (sx - 1) / 2, right = navGlass.bar.clientWidth - left - w * sx;
+  const top = 4 - 56 * (sy - 1) / 2;
+  navGlass.accent.style.clipPath = `inset(${top}px ${right}px ${top}px ${left}px round 99px)`;
+}
+
+function navFrame(t) {
+  if (!navGlass.bar?.isConnected || !navGlass.bar.clientWidth) { navGlass.raf = 0; return; }
+  const dt = Math.min((t - navGlass.last) / 1000 || .016, .032); navGlass.last = t;
+  navGlass.v += (320 * (navGlass.goal - navGlass.x) - 27 * navGlass.v) * dt;
+  navGlass.x += navGlass.v * dt;
+  const travelling = Math.abs(navGlass.goal - navGlass.x) > 3 || Math.abs(navGlass.v) > 30;
+  const target = navGlass.down || travelling ? 1 : 0;
+  navGlass.lift += (target - navGlass.lift) * .2;
+  navGlass.pill.classList.toggle('lens', target === 1);
+  const filter = target && navChromium ? 'url(#lente)' : 'none';
+  if (navGlass.pill.style.backdropFilter !== filter) navGlass.pill.style.backdropFilter = filter;
+  navDraw(Math.min(Math.abs(navGlass.v) / 4000, .22));
+  const moving = travelling || Math.abs(target - navGlass.lift) > .01 || Math.abs(navGlass.goal - navGlass.x) > .2;
+  if (!moving) { navGlass.x = navGlass.goal; navGlass.v = 0; navGlass.lift = target; navDraw(0); }
+  navGlass.raf = moving ? requestAnimationFrame(navFrame) : 0;
+}
+function navKick() { if (!navGlass.raf) { navGlass.last = performance.now(); navGlass.raf = requestAnimationFrame(navFrame); } }
+const navAt = (e) => Math.max(0, Math.min(navGlass.bar.clientWidth - navSize(),
+  e.clientX - navGlass.bar.getBoundingClientRect().left - navSize() / 2));
+function navSelect(n, go = true) {
+  navGlass.current = n; navGlass.goal = n * navSize();
+  navGlass.tabs.forEach((b, i) => b.setAttribute('aria-current', i === n ? 'page' : 'false'));
+  navKick();
+  if (go && navGlass.items[n] && navGlass.items[n].id !== navGlass.active) navigate(navGlass.items[n].href);
+}
+addEventListener('resize', () => {
+  if (!navGlass.bar?.isConnected || !navGlass.bar.clientWidth || navGlass.current === null) return;
+  navMakeMap(); navGlass.x = navGlass.goal = navGlass.current * navSize(); navDraw(0);
+});
+
 function bottomNav(active) {
   const items = NAV.filter((n) => !n.desktopOnly);
   const idx = Math.max(0, items.findIndex((n) => n.id === active));
-  const indicator = h('span', { class: 'nav-indicator', 'aria-hidden': 'true' });
-  const nav = h('nav', { class: 'bottom-nav', 'aria-label': 'Navegação', style: { '--nav-i': idx, '--nav-n': items.length } },
-    indicator,
-    items.map((n) => h('a', { href: n.href, class: n.id === active ? 'active' : '' }, ic(n.icon, 21), h('span', {}, n.label))));
-  // Arrastar o indicador (estilo Marginália/Honor): segue o dedo, estica e encaixa no destino.
-  let drag = null;
-  nav.addEventListener('pointerdown', (e) => {
-    const r = nav.getBoundingClientRect();
-    drag = { x0: e.clientX, w: r.width / items.length, left: r.left, moved: false };
-  });
-  nav.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x0;
-    if (Math.abs(dx) > 8) drag.moved = true;
-    if (!drag.moved) return;
-    nav.classList.add('dragging');
-    const pos = Math.min(items.length - 1, Math.max(0, (e.clientX - drag.left) / drag.w - 0.5));
-    const stretch = 1 + Math.min(0.35, Math.abs(dx) / 220);
-    indicator.style.transform = `translateX(${pos * 100}%) scaleX(${stretch})`;
-  });
-  const endDrag = (e) => {
-    if (!drag) return;
-    const wasDrag = drag.moved;
-    const pos = Math.round(Math.min(items.length - 1, Math.max(0, (e.clientX - drag.left) / drag.w - 0.5)));
-    drag = null;
-    nav.classList.remove('dragging');
-    indicator.style.transform = '';
-    if (wasDrag) {
-      nav.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); }, { capture: true, once: true });
-      if (items[pos] && items[pos].id !== active) navigate(items[pos].href);
-    }
+  const tabs = items.map((n) => h('a', {
+    href: n.href, class: n.id === active ? 'active' : '', draggable: 'false',
+    'aria-current': n.id === active ? 'page' : 'false',
+  }, ic(n.icon, 21), h('span', {}, n.label)));
+  const accent = h('div', { class: 'nav-accent', 'aria-hidden': 'true' },
+    tabs.map((b) => { const s = document.createElement('span'); s.innerHTML = b.innerHTML; return s; }));
+  const pill = h('div', { class: 'nav-pill', 'aria-hidden': 'true' });
+  const filterTpl = document.createElement('template');
+  filterTpl.innerHTML = `<svg width="0" height="0" style="position:absolute"><filter id="lente" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage id="mapa" x="0" y="0" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="22" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`;
+  const nav = h('nav', { class: 'bottom-nav', 'aria-label': 'Navegação' },
+    tabs, accent, pill, filterTpl.content.firstChild);
+  nav.onpointerdown = (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    navGlass.down = true; nav.setPointerCapture(e.pointerId); navGlass.goal = navAt(e); navKick();
   };
-  nav.addEventListener('pointerup', endDrag);
-  nav.addEventListener('pointercancel', endDrag);
+  nav.onpointermove = (e) => { if (navGlass.down) { navGlass.goal = navAt(e); navKick(); } };
+  nav.onpointerup = (e) => { if (navGlass.down) { navGlass.down = false; navSelect(Math.round(navAt(e) / navSize())); } };
+  nav.onpointercancel = () => { navGlass.down = false; navSelect(navGlass.current, false); };
+  tabs.forEach((b, n) => b.onclick = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.detail) navSelect(n);
+  });
+  // A barra só tem largura depois de entrar na tela; microtask corre antes da pintura.
+  queueMicrotask(() => {
+    navGlass.bar = nav; navGlass.tabs = tabs; navGlass.accent = accent;
+    navGlass.pill = pill; navGlass.map = nav.querySelector('#mapa');
+    navGlass.items = items; navGlass.active = active;
+    if (!nav.clientWidth) { navGlass.current = idx; navGlass.x = navGlass.goal = 0; return; }
+    navMakeMap();
+    if (navGlass.current === null) {
+      navGlass.current = idx; navGlass.x = navGlass.goal = idx * navSize();
+    } else {
+      // Troca de tela por fora da barra: a bolha viaja até ao novo destino.
+      navGlass.current = idx; navGlass.goal = idx * navSize();
+    }
+    navDraw(Math.min(Math.abs(navGlass.v) / 4000, .22));
+    if (navGlass.raf || navGlass.x !== navGlass.goal || navGlass.lift) navKick();
+  });
   return nav;
 }
 

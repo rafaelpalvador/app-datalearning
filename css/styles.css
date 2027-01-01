@@ -794,28 +794,49 @@ details.panel ul { margin: 0; padding-left: 18px; display: flex; flex-direction:
   .session-footer { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(18px) saturate(1.4); border-top: none; }
   .tip, .hint-box { border-radius: 16px; }
 
-  /* navegação flutuante Frost com indicador que desliza e arrasta */
+  /* navegação flutuante baixo-relevo: valores copiados do exemplo aprovado
+     (barra-exemplo-baixo-relevo.html); ícones e rótulos mantêm o tamanho que
+     a barra do Datum já tinha, para os cinco destinos reais caberem. */
   .bottom-nav {
-    left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    border: none; border-radius: 30px; padding: 7px;
-    background: color-mix(in srgb, var(--surface-2) 62%, transparent);
-    backdrop-filter: blur(22px) saturate(1.6);
-    -webkit-backdrop-filter: blur(22px) saturate(1.6);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 44px rgba(0, 0, 0, 0.65);
-    touch-action: pan-y;
+    --glass: rgb(255 255 255/.35); --gold: #a86400;
+    left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom));
+    height: 64px; display: flex; padding: 0; border: none; background: none;
+    backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+    touch-action: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
-  .nav-indicator {
-    display: block; position: absolute; top: 7px; bottom: 7px; left: 7px;
-    width: calc((100% - 14px) / var(--nav-n, 5));
-    border-radius: 24px; background: var(--ink);
-    transform: translateX(calc(var(--nav-i, 0) * 100%));
-    transition: transform 0.38s cubic-bezier(0.22, 1.25, 0.36, 1);
-    pointer-events: none;
+  :root[data-theme="dark"] .bottom-nav { --glass: rgb(40 44 56/.35); --gold: #ffd58a; }
+  /* o vidro da barra fica numa camada separada, para a bolha enxergar os ícones */
+  .bottom-nav::before {
+    content: ""; position: absolute; inset: 0; border-radius: 32px; background: var(--glass);
+    backdrop-filter: blur(10px) saturate(1.8); -webkit-backdrop-filter: blur(10px) saturate(1.8);
+    box-shadow: inset 0 1px 1px rgb(255 255 255/.5), 0 8px 24px rgb(0 0 0/.25);
   }
-  .bottom-nav.dragging .nav-indicator { transition: none; }
-  .bottom-nav a { position: relative; z-index: 1; color: var(--ink-3); padding: 8px 2px 7px; border-radius: 24px; font-size: 0.64rem; }
-  .bottom-nav a.active { color: var(--on-ink); }
+  .bottom-nav a, .bottom-nav .nav-accent > span {
+    flex: 1; position: relative; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; border: 0; padding: 0; background: none;
+    color: var(--ink-3); font-size: 0.64rem; font-weight: 600; border-radius: 24px;
+  }
+  .bottom-nav a.active { color: var(--ink-3); }
+  .bottom-nav a .icon, .bottom-nav .nav-accent .icon { stroke-width: 2; }
+  .bottom-nav .nav-accent {
+    position: absolute; inset: 0; display: flex; color: var(--gold);
+    pointer-events: none; clip-path: inset(0 100% 0 0);
+  }
+  .bottom-nav .nav-accent > span { color: inherit; }
+  .bottom-nav .nav-pill {
+    position: absolute; left: 0; top: 4px; height: 56px; border-radius: 28px; pointer-events: none;
+    background: rgb(0 0 0/.3);
+    box-shadow: inset 0 3px 7px rgb(0 0 0/.65), inset 0 -1px 0 rgb(255 255 255/.5), inset 0 0 0 1px rgb(0 0 0/.22);
+    transition: background .15s;
+  }
+  .bottom-nav .nav-pill.lens {
+    background: rgb(255 255 255/.03);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255/.45), inset 0 2px 6px rgb(255 255 255/.35), 0 6px 18px rgb(0 0 0/.25);
+  }
   .main { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 900px) and (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .bottom-nav { --glass: rgb(40 44 56/.35); --gold: #ffd58a; }
 }
 
 /* ajustes finos da identidade preta no celular */
